@@ -178,7 +178,7 @@ function renderEstimateGroup(array $categories, $isManager = false)
 <meta name="viewport" content="width=device-width, initial-scale=0.666667, maximum-scale=0.666667, user-scalable=0">
 <meta name="viewport" content="width=device-width">
 
-<link href="css/style.css?v=7" rel="stylesheet" type="text/css" />
+<link href="css/style.css?v=10" rel="stylesheet" type="text/css" />
 <link href="css/print.css" rel="stylesheet" media="print" />
 <style media="print">
   .frmTable table {
@@ -206,7 +206,7 @@ function renderEstimateGroup(array $categories, $isManager = false)
     var estimateUpdatedAt = <?php echo json_encode($estimateUpdatedAt, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT); ?>;
     var estimateEditToken = <?php echo json_encode($editTokenFromUrl, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT); ?>;
 </script>
-<script src="js/estimate.js?v=10" defer></script>
+<script src="js/estimate.js?v=14" defer></script>
 
 </head>
 <body<?php
@@ -311,7 +311,7 @@ function renderEstimateGroup(array $categories, $isManager = false)
                     <th style="width: 20%;">DESCRIPTION</th>
                     <th style="width: 9%;">SIZE</th>
                     <th style="width: 5%;">SQFT</th>
-                    <th style="width: 4%;">QTY</th>
+                    <th class="qtyHeadCell" style="width: 4%;">QTY<span class="addDayBtn no-print" title="Add a Day column">+ Day</span></th>
                     <th class="manager-hidden" style="width: 6%;">RATE</th>
                     <th class="manager-hidden" style="width: 8%;">AMT</th>
                     <th class="manager-hidden" style="width: 10%;">SUB TOTAL</th>

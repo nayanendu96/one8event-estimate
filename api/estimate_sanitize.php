@@ -28,23 +28,47 @@ function estimate_parse_amount_or_default($value, float $defaultValue): float
     return estimate_parse_amount($raw);
 }
 
-function estimate_calculate_line_amount($unit, $qty, $rate): float
+function estimate_calculate_line_amount($unit, $qty, $rate, $day = null): float
 {
+    $includeDay = func_num_args() >= 4;
     $sqftRaw = trim((string) $unit);
     $qtyRaw = trim((string) $qty);
     $rateRaw = trim((string) $rate);
+    $dayRaw = $includeDay ? trim((string) $day) : '';
+    $dayActive = $includeDay && estimate_is_calc_field_active($dayRaw);
 
     if (!estimate_is_calc_field_active($sqftRaw)
         && !estimate_is_calc_field_active($qtyRaw)
-        && !estimate_is_calc_field_active($rateRaw)) {
+        && !estimate_is_calc_field_active($rateRaw)
+        && !$dayActive) {
         return 0.0;
     }
 
     $sqft = estimate_parse_amount_or_default($unit, 1.0);
     $qtyVal = estimate_parse_amount_or_default($qty, 1.0);
     $rateVal = estimate_parse_amount_or_default($rate, 1.0);
+    $amount = $sqft * $qtyVal * $rateVal;
 
-    return $sqft * $qtyVal * $rateVal;
+    if ($includeDay) {
+        $amount *= estimate_parse_amount_or_default($day, 1.0);
+    }
+
+    return $amount;
+}
+
+function estimate_line_amount_for_data(array $data, array $item): float
+{
+    $args = [
+        $item['unit'] ?? '',
+        $item['qty'] ?? '',
+        $item['rate'] ?? '',
+    ];
+
+    if (!empty($data['dayColumnVisible'])) {
+        $args[] = $item['day'] ?? '';
+    }
+
+    return estimate_calculate_line_amount(...$args);
 }
 
 function estimate_strip_selected_item_for_manager(?array $selectedItem): ?array
@@ -584,11 +608,7 @@ function estimate_calculate_estimate_total(array $data): float
                 continue;
             }
 
-            $total += estimate_calculate_line_amount(
-                $item['unit'] ?? '',
-                $item['qty'] ?? '',
-                $item['rate'] ?? ''
-            );
+            $total += estimate_line_amount_for_data($data, $item);
         }
     }
 
@@ -721,10 +741,13 @@ function vendor_requirement_export_xlsx(array $data, array $categoryMap): void
     $gst = round($subTotal * ESTIMATE_GST_RATE);
     $grandTotal = $subTotal + $gst;
 
-    $lastCol = 6;
+    $showDay = !empty($data['dayColumnVisible']);
+    $lastCol = $showDay ? 7 : 6;
+    $rateCol = $showDay ? 6 : 5;
+    $amountCol = $showDay ? 7 : 6;
 
     $writer = new SimpleXlsxWriter();
-    $writer->setColumnWidths([
+    $columnWidths = [
         0 => 28,
         1 => 22,
         2 => 12,
@@ -732,34 +755,49 @@ function vendor_requirement_export_xlsx(array $data, array $categoryMap): void
         4 => 6,
         5 => 12,
         6 => 14,
-    ]);
+    ];
+
+    if ($showDay) {
+        $columnWidths[5] = 8;
+        $columnWidths[6] = 12;
+        $columnWidths[7] = 14;
+    }
+
+    $writer->setColumnWidths($columnWidths);
 
     $writer->addRow([
         0 => ['value' => 'ONE8 EVENT — VENDOR REQUIREMENT', 'style' => 0],
     ]);
     $writer->mergeLastRow(0, $lastCol);
 
-    $writer->addRow([
+    $infoRow = [
         0 => ['value' => 'Project Type', 'style' => 1],
         1 => ['value' => $projectType, 'style' => 2],
         2 => ['value' => 'Company Name', 'style' => 1],
         3 => ['value' => $companyName, 'style' => 2],
         4 => ['value' => 'Project Owner', 'style' => 1],
         5 => ['value' => $projectOwner, 'style' => 2],
-        6 => ['value' => 'Event Date: ' . $eventDate, 'style' => 2],
-    ]);
+    ];
+    $infoRow[$lastCol] = ['value' => 'Event Date: ' . $eventDate, 'style' => 2];
+    $writer->addRow($infoRow);
 
     $writer->addRow([]);
 
-    $writer->addRow([
+    $headRow = [
         0 => ['value' => 'ITEM NAME', 'style' => 3],
         1 => ['value' => 'DESCRIPTION', 'style' => 3],
         2 => ['value' => 'SIZE', 'style' => 3],
         3 => ['value' => 'SQFT', 'style' => 3],
         4 => ['value' => 'QTY', 'style' => 3],
-        5 => ['value' => 'RATE', 'style' => 3],
-        6 => ['value' => 'AMOUNT', 'style' => 3],
-    ]);
+    ];
+
+    if ($showDay) {
+        $headRow[5] = ['value' => 'DAY', 'style' => 3];
+    }
+
+    $headRow[$rateCol] = ['value' => 'RATE', 'style' => 3];
+    $headRow[$amountCol] = ['value' => 'AMOUNT', 'style' => 3];
+    $writer->addRow($headRow);
 
     $groups = is_array($data['groups'] ?? null) ? $data['groups'] : [];
 
@@ -780,10 +818,11 @@ function vendor_requirement_export_xlsx(array $data, array $categoryMap): void
             $size = trim((string) ($item['size'] ?? ''));
             $sqft = trim((string) ($item['unit'] ?? ''));
             $qty = trim((string) ($item['qty'] ?? ''));
+            $day = trim((string) ($item['day'] ?? ''));
             $rate = trim((string) ($item['rate'] ?? ''));
-            $amount = estimate_calculate_line_amount($item['unit'] ?? '', $item['qty'] ?? '', $item['rate'] ?? '');
+            $amount = estimate_line_amount_for_data($data, $item);
 
-            if ($name === '' && $description === '' && $size === '' && $sqft === '' && $qty === '' && $rate === '') {
+            if ($name === '' && $description === '' && $size === '' && $sqft === '' && $qty === '' && $rate === '' && !($showDay && $day !== '')) {
                 continue;
             }
 
@@ -795,15 +834,21 @@ function vendor_requirement_export_xlsx(array $data, array $categoryMap): void
                 ? ['number' => $amount, 'style' => 5]
                 : ['value' => '', 'style' => 5];
 
-            $writer->addRow([
+            $itemRow = [
                 0 => ['value' => $name, 'style' => 4],
                 1 => ['value' => $description, 'style' => 4],
                 2 => ['value' => $size, 'style' => 4],
                 3 => ['value' => $sqft, 'style' => 4],
                 4 => ['value' => $qty, 'style' => 4],
-                5 => $rateCell,
-                6 => $amountCell,
-            ]);
+            ];
+
+            if ($showDay) {
+                $itemRow[5] = ['value' => $day, 'style' => 4];
+            }
+
+            $itemRow[$rateCol] = $rateCell;
+            $itemRow[$amountCol] = $amountCell;
+            $writer->addRow($itemRow);
         }
     }
 
@@ -811,35 +856,35 @@ function vendor_requirement_export_xlsx(array $data, array $categoryMap): void
 
     $writer->addRow([
         0 => ['value' => 'TOTAL', 'style' => 6],
-        6 => ['number' => $estimateTotal, 'style' => 7],
+        $amountCol => ['number' => $estimateTotal, 'style' => 7],
     ]);
-    $writer->mergeLastRow(0, 5);
+    $writer->mergeLastRow(0, $amountCol - 1);
 
     if ($discount > 0) {
         $writer->addRow([
             0 => ['value' => 'DISCOUNT', 'style' => 6],
-            6 => ['number' => $discount, 'style' => 7],
+            $amountCol => ['number' => $discount, 'style' => 7],
         ]);
-        $writer->mergeLastRow(0, 5);
+        $writer->mergeLastRow(0, $amountCol - 1);
 
         $writer->addRow([
             0 => ['value' => 'SUB TOTAL', 'style' => 6],
-            6 => ['number' => $subTotal, 'style' => 7],
+            $amountCol => ['number' => $subTotal, 'style' => 7],
         ]);
-        $writer->mergeLastRow(0, 5);
+        $writer->mergeLastRow(0, $amountCol - 1);
     }
 
     $writer->addRow([
         0 => ['value' => 'GST 18%', 'style' => 6],
-        6 => ['number' => $gst, 'style' => 7],
+        $amountCol => ['number' => $gst, 'style' => 7],
     ]);
-    $writer->mergeLastRow(0, 5);
+    $writer->mergeLastRow(0, $amountCol - 1);
 
     $writer->addRow([
         0 => ['value' => 'GRAND TOTAL', 'style' => 6],
-        6 => ['number' => $grandTotal, 'style' => 7],
+        $amountCol => ['number' => $grandTotal, 'style' => 7],
     ]);
-    $writer->mergeLastRow(0, 5);
+    $writer->mergeLastRow(0, $amountCol - 1);
 
     $safeCompany = preg_replace('/[^\w\- ]+/u', '', $companyName) ?: 'vendor-requirement';
     $filename = 'Vendor-Requirement-' . $safeCompany . '-' . date('Y-m-d') . '.xlsx';
