@@ -15,6 +15,7 @@
     var savedDiscount = '0';
     var GST_RATE = 0.18;
     var rateMode = appConfig.rateMode || 'd2c';
+    var dayColumnVisible = false;
     var discountEditing = false;
     var isRestoring = false;
     var saveTimer = null;
@@ -32,6 +33,7 @@
     var LIVE_POLL_MS = 5000;
     var EDIT_HEARTBEAT_MS = 60000;
     var DEFAULT_DOCUMENT_TITLE = appConfig.documentTitle || 'Estimate by WOAN EIGHT EVENT';
+    var activeCategoryCombo = null;
 
     var ones = [
         '', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten',
@@ -190,6 +192,459 @@
         return '<select class="categorySelect">' + options + '</select>';
     }
 
+    function categoryComboLabel(select) {
+        if (!select) {
+            return 'Select Category';
+        }
+
+        var option = select.options[select.selectedIndex];
+
+        if (!option || option.value === '') {
+            return 'Select Category';
+        }
+
+        return option.text;
+    }
+
+    function syncCategoryCombo(select) {
+        if (!select) {
+            return;
+        }
+
+        var combo = select.closest('.categoryCombo');
+
+        if (!combo) {
+            return;
+        }
+
+        var button = combo.querySelector('.categoryComboBtn');
+
+        if (!button) {
+            return;
+        }
+
+        button.textContent = categoryComboLabel(select);
+        button.classList.toggle('is-placeholder', !select.value);
+        button.disabled = !!select.disabled || isReadOnly();
+        button.setAttribute('aria-expanded', combo.classList.contains('is-open') ? 'true' : 'false');
+    }
+
+    function positionCategoryPanel(combo) {
+        var button = combo.querySelector('.categoryComboBtn');
+        var panel = combo.querySelector('.categoryComboPanel');
+
+        if (!button || !panel) {
+            return;
+        }
+
+        var rect = button.getBoundingClientRect();
+        var width = Math.max(rect.width, 260);
+        var left = Math.max(8, Math.min(rect.left, window.innerWidth - width - 8));
+        var spaceBelow = window.innerHeight - rect.bottom - 8;
+        var spaceAbove = rect.top - 8;
+
+        panel.style.left = left + 'px';
+        panel.style.width = width + 'px';
+
+        if (spaceBelow < 180 && spaceAbove > spaceBelow) {
+            panel.style.top = 'auto';
+            panel.style.bottom = (window.innerHeight - rect.top + 4) + 'px';
+            panel.style.maxHeight = Math.max(140, spaceAbove - 4) + 'px';
+        } else {
+            panel.style.bottom = 'auto';
+            panel.style.top = (rect.bottom + 4) + 'px';
+            panel.style.maxHeight = Math.max(140, spaceBelow - 4) + 'px';
+        }
+    }
+
+    function scrollCategoryOptionIntoView(item) {
+        var list = item && item.parentNode;
+
+        if (!list) {
+            return;
+        }
+
+        var top = item.offsetTop;
+        var bottom = top + item.offsetHeight;
+
+        if (top < list.scrollTop) {
+            list.scrollTop = top;
+        } else if (bottom > list.scrollTop + list.clientHeight) {
+            list.scrollTop = bottom - list.clientHeight;
+        }
+    }
+
+    function paintCategoryOption(item, query) {
+        var name = item.getAttribute('data-name') || '';
+        var q = String(query || '').trim();
+
+        item.textContent = '';
+
+        if (q === '') {
+            item.textContent = name;
+            return;
+        }
+
+        var idx = name.toLowerCase().indexOf(q.toLowerCase());
+
+        if (idx === -1) {
+            item.textContent = name;
+            return;
+        }
+
+        item.appendChild(document.createTextNode(name.slice(0, idx)));
+        var mark = document.createElement('mark');
+        mark.textContent = name.slice(idx, idx + q.length);
+        item.appendChild(mark);
+        item.appendChild(document.createTextNode(name.slice(idx + q.length)));
+    }
+
+    function filterCategoryOptions(combo, query) {
+        var q = String(query || '').trim().toLowerCase();
+        var select = combo.querySelector('.categorySelect');
+        var selectedValue = select ? select.value : '';
+        var items = combo.querySelectorAll('.categoryComboOption');
+        var firstVisible = null;
+        var selectedVisible = null;
+
+        items.forEach(function (item) {
+            var name = item.getAttribute('data-name') || '';
+            var show = q === '' || name.toLowerCase().indexOf(q) !== -1;
+
+            item.hidden = !show;
+            item.classList.remove('is-active');
+            item.classList.toggle('is-selected', selectedValue !== '' && item.getAttribute('data-value') === selectedValue);
+            paintCategoryOption(item, query);
+
+            if (!show) {
+                return;
+            }
+
+            if (!firstVisible) {
+                firstVisible = item;
+            }
+
+            if (item.getAttribute('data-value') === selectedValue) {
+                selectedVisible = item;
+            }
+        });
+
+        var active = q === '' ? (selectedVisible || firstVisible) : firstVisible;
+
+        if (active) {
+            active.classList.add('is-active');
+            scrollCategoryOptionIntoView(active);
+        }
+
+        var empty = combo.querySelector('.categoryComboEmpty');
+
+        if (empty) {
+            empty.hidden = !!firstVisible;
+        }
+    }
+
+    function closeCategoryCombo(combo) {
+        if (!combo) {
+            return;
+        }
+
+        combo.classList.remove('is-open');
+        var panel = combo.querySelector('.categoryComboPanel');
+
+        if (panel) {
+            panel.hidden = true;
+        }
+
+        if (activeCategoryCombo === combo) {
+            activeCategoryCombo = null;
+        }
+
+        syncCategoryCombo(combo.querySelector('.categorySelect'));
+    }
+
+    function chooseCategoryOption(combo, value) {
+        var select = combo.querySelector('.categorySelect');
+
+        if (!select || select.disabled) {
+            return;
+        }
+
+        var changed = select.value !== value;
+        select.value = value;
+        syncCategoryCombo(select);
+        closeCategoryCombo(combo);
+
+        if (changed) {
+            select.dispatchEvent(new Event('change', { bubbles: true }));
+        }
+
+        var button = combo.querySelector('.categoryComboBtn');
+
+        if (button) {
+            button.focus();
+        }
+    }
+
+    function moveActiveCategoryOption(combo, direction) {
+        var options = [];
+
+        combo.querySelectorAll('.categoryComboOption').forEach(function (item) {
+            if (!item.hidden) {
+                options.push(item);
+            }
+        });
+
+        if (!options.length) {
+            return;
+        }
+
+        var activeIndex = -1;
+
+        options.forEach(function (item, index) {
+            if (item.classList.contains('is-active')) {
+                activeIndex = index;
+            }
+        });
+
+        var nextIndex = activeIndex;
+
+        if (direction > 0) {
+            nextIndex = activeIndex < 0 ? 0 : Math.min(activeIndex + 1, options.length - 1);
+        } else {
+            nextIndex = activeIndex < 0 ? options.length - 1 : Math.max(activeIndex - 1, 0);
+        }
+
+        options.forEach(function (item) {
+            item.classList.remove('is-active');
+        });
+        options[nextIndex].classList.add('is-active');
+        scrollCategoryOptionIntoView(options[nextIndex]);
+    }
+
+    function openCategoryCombo(combo) {
+        var select = combo.querySelector('.categorySelect');
+
+        if (!select || select.disabled || isReadOnly()) {
+            return;
+        }
+
+        if (activeCategoryCombo && activeCategoryCombo !== combo) {
+            closeCategoryCombo(activeCategoryCombo);
+        }
+
+        var panel = combo.querySelector('.categoryComboPanel');
+        var search = combo.querySelector('.categoryComboSearch');
+
+        combo.classList.add('is-open');
+        activeCategoryCombo = combo;
+
+        if (panel) {
+            panel.hidden = false;
+        }
+
+        if (search) {
+            search.value = '';
+        }
+
+        filterCategoryOptions(combo, '');
+        positionCategoryPanel(combo);
+        syncCategoryCombo(select);
+
+        window.setTimeout(function () {
+            if (activeCategoryCombo !== combo || !search) {
+                return;
+            }
+
+            search.focus();
+        }, 0);
+    }
+
+    function enhanceCategorySelect(select) {
+        if (!select) {
+            return;
+        }
+
+        if (select.getAttribute('data-combo-ready') === '1') {
+            syncCategoryCombo(select);
+            return;
+        }
+
+        select.setAttribute('data-combo-ready', '1');
+        select.tabIndex = -1;
+        select.setAttribute('aria-hidden', 'true');
+        select.classList.add('categorySelectNative');
+
+        var combo = document.createElement('div');
+        combo.className = 'categoryCombo';
+        select.parentNode.insertBefore(combo, select);
+        combo.appendChild(select);
+
+        var button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'categoryComboBtn';
+        button.setAttribute('aria-haspopup', 'listbox');
+        button.setAttribute('aria-expanded', 'false');
+        combo.appendChild(button);
+
+        var panel = document.createElement('div');
+        panel.className = 'categoryComboPanel';
+        panel.hidden = true;
+
+        var search = document.createElement('input');
+        search.type = 'text';
+        search.className = 'categoryComboSearch';
+        search.placeholder = 'Type to search';
+        search.setAttribute('autocomplete', 'off');
+        search.setAttribute('aria-label', 'Search category');
+        panel.appendChild(search);
+
+        var list = document.createElement('div');
+        list.className = 'categoryComboList';
+        list.setAttribute('role', 'listbox');
+
+        Array.prototype.forEach.call(select.options, function (option) {
+            var item = document.createElement('button');
+            item.type = 'button';
+            item.className = 'categoryComboOption';
+            item.setAttribute('role', 'option');
+            item.setAttribute('data-value', option.value);
+            item.setAttribute('data-name', option.text);
+            item.textContent = option.text;
+            list.appendChild(item);
+        });
+
+        var empty = document.createElement('div');
+        empty.className = 'categoryComboEmpty';
+        empty.textContent = 'No categories found';
+        empty.hidden = true;
+
+        panel.appendChild(list);
+        panel.appendChild(empty);
+        combo.appendChild(panel);
+        syncCategoryCombo(select);
+
+        button.addEventListener('keydown', function (event) {
+            if (event.key !== 'ArrowDown' || combo.classList.contains('is-open')) {
+                return;
+            }
+
+            event.preventDefault();
+            openCategoryCombo(combo);
+        });
+
+        button.addEventListener('click', function (event) {
+            event.preventDefault();
+
+            if (combo.classList.contains('is-open')) {
+                closeCategoryCombo(combo);
+                return;
+            }
+
+            openCategoryCombo(combo);
+        });
+
+        search.addEventListener('input', function () {
+            filterCategoryOptions(combo, search.value);
+        });
+
+        search.addEventListener('keydown', function (event) {
+            if (event.key === 'ArrowDown') {
+                event.preventDefault();
+                moveActiveCategoryOption(combo, 1);
+                return;
+            }
+
+            if (event.key === 'ArrowUp') {
+                event.preventDefault();
+                moveActiveCategoryOption(combo, -1);
+                return;
+            }
+
+            if (event.key === 'Enter') {
+                event.preventDefault();
+                var active = combo.querySelector('.categoryComboOption.is-active:not([hidden])');
+
+                if (active) {
+                    chooseCategoryOption(combo, active.getAttribute('data-value') || '');
+                }
+
+                return;
+            }
+
+            if (event.key === 'Escape') {
+                event.preventDefault();
+                closeCategoryCombo(combo);
+                button.focus();
+            }
+        });
+
+        list.addEventListener('mousedown', function (event) {
+            if (event.target.closest('.categoryComboOption')) {
+                event.preventDefault();
+            }
+        });
+
+        list.addEventListener('click', function (event) {
+            var item = event.target.closest('.categoryComboOption');
+
+            if (!item || item.hidden) {
+                return;
+            }
+
+            chooseCategoryOption(combo, item.getAttribute('data-value') || '');
+        });
+
+        combo.addEventListener('focusout', function (event) {
+            if (!combo.classList.contains('is-open')) {
+                return;
+            }
+
+            if (event.relatedTarget && combo.contains(event.relatedTarget)) {
+                return;
+            }
+
+            closeCategoryCombo(combo);
+        });
+    }
+
+    function enhanceCategorySelects(root) {
+        (root || document).querySelectorAll('select.categorySelect').forEach(enhanceCategorySelect);
+    }
+
+    function bindCategoryCombos() {
+        if (bindCategoryCombos.bound) {
+            return;
+        }
+
+        bindCategoryCombos.bound = true;
+
+        document.addEventListener('mousedown', function (event) {
+            if (!activeCategoryCombo || activeCategoryCombo.contains(event.target)) {
+                return;
+            }
+
+            closeCategoryCombo(activeCategoryCombo);
+        });
+
+        window.addEventListener('scroll', function () {
+            if (activeCategoryCombo) {
+                positionCategoryPanel(activeCategoryCombo);
+            }
+        }, true);
+
+        window.addEventListener('resize', function () {
+            if (activeCategoryCombo) {
+                positionCategoryPanel(activeCategoryCombo);
+            }
+        });
+
+        window.addEventListener('beforeprint', function () {
+            if (activeCategoryCombo) {
+                closeCategoryCombo(activeCategoryCombo);
+            }
+        });
+    }
+
     function resizeItemNameField(field) {
         if (!field || (!field.classList.contains('itemNameInput') && !field.classList.contains('itemDescriptionInput'))) {
             return;
@@ -242,6 +697,7 @@
                 '<td><div class="inpBx"><input type="text" placeholder="" class="txtfld"/></div></td>' +
                 '<td><div class="inpBx"><input type="text" placeholder="" class="txtfld itemSqftInput"/></div></td>' +
                 '<td><div class="inpBx"><input type="text" placeholder="" class="txtfld itemQtyInput"/></div></td>' +
+                (dayColumnVisible ? dayCellHtml() : '') +
                 rateCell +
                 '<td class="no-print"><span class="closeBtn" title="Delete Row">Close</span></td>' +
             '</tr>'
@@ -257,6 +713,7 @@
             size: cells[2] ? cells[2].querySelector('.txtfld') : null,
             sqft: row.querySelector('.itemSqftInput'),
             qty: row.querySelector('.itemQtyInput'),
+            day: row.querySelector('.itemDayInput'),
             rate: row.querySelector('.itemRateInput'),
             amt: row.querySelector('.itemAmtInput')
         };
@@ -296,6 +753,125 @@
         return num;
     }
 
+    function dayCellHtml() {
+        return '<td class="dayCell"><div class="inpBx"><input type="text" placeholder="" class="txtfld itemDayInput"/></div></td>';
+    }
+
+    function dayHeadHtml() {
+        return '<th class="dayHeadCell" style="width: 4%;">DAY <span class="removeDayBtn no-print" title="Remove Day column">×</span></th>';
+    }
+
+    function groupColspan() {
+        return dayColumnVisible ? 8 : 7;
+    }
+
+    function fullColspan() {
+        return dayColumnVisible ? 10 : 9;
+    }
+
+    function estimateNeedsDayColumn(data) {
+        if (!data || typeof data !== 'object') {
+            return false;
+        }
+
+        if (data.dayColumnVisible) {
+            return true;
+        }
+
+        if (!Array.isArray(data.groups)) {
+            return false;
+        }
+
+        return data.groups.some(function (group) {
+            return Array.isArray(group.items) && group.items.some(function (item) {
+                return isCalcFieldActive(item && item.day);
+            });
+        });
+    }
+
+    function syncDayColumn(table) {
+        if (!table) {
+            return;
+        }
+
+        var headRow = table.querySelector('thead tr');
+
+        if (headRow) {
+            var dayHead = headRow.querySelector('.dayHeadCell');
+
+            if (dayColumnVisible && !dayHead) {
+                var qtyHead = headRow.querySelector('.qtyHeadCell');
+
+                if (qtyHead) {
+                    qtyHead.insertAdjacentHTML('afterend', dayHeadHtml());
+                }
+            } else if (!dayColumnVisible && dayHead) {
+                dayHead.remove();
+            }
+        }
+
+        table.querySelectorAll('tr.item-row').forEach(function (row) {
+            var dayCell = row.querySelector('.dayCell');
+
+            if (dayColumnVisible && !dayCell) {
+                var qtyInput = row.querySelector('.itemQtyInput');
+                var qtyCell = qtyInput ? qtyInput.closest('td') : null;
+
+                if (qtyCell) {
+                    qtyCell.insertAdjacentHTML('afterend', dayCellHtml());
+                }
+            } else if (!dayColumnVisible && dayCell) {
+                dayCell.remove();
+            }
+        });
+
+        var groupSpan = groupColspan();
+        var fullSpan = fullColspan();
+
+        table.querySelectorAll('tbody.estimate-group').forEach(function (group) {
+            var head = group.querySelector(':scope > tr:first-child > th');
+            var addCell = group.querySelector('tr.add-row-tr > td');
+
+            if (head) {
+                head.colSpan = groupSpan;
+            }
+
+            if (addCell) {
+                addCell.colSpan = fullSpan;
+            }
+        });
+
+        table.querySelectorAll('tbody.add-group-row > tr > th, tbody.add-group-row > tr > td').forEach(function (cell) {
+            cell.colSpan = fullSpan;
+        });
+
+        table.querySelectorAll('tbody.tbdy-footer > tr:first-child > th:last-child').forEach(function (cell) {
+            cell.colSpan = dayColumnVisible ? 6 : 5;
+        });
+
+        table.querySelectorAll('.amount-label').forEach(function (cell) {
+            cell.colSpan = dayColumnVisible ? 4 : 3;
+        });
+
+        var addDayBtn = table.querySelector('.addDayBtn');
+
+        if (addDayBtn) {
+            addDayBtn.classList.toggle('is-hidden', dayColumnVisible);
+        }
+    }
+
+    function setDayColumn(table, visible) {
+        dayColumnVisible = !!visible;
+        syncDayColumn(table);
+
+        table.querySelectorAll('tr.item-row').forEach(function (row) {
+            calculateRowAmount(row);
+        });
+
+        updateFooterTotals(table);
+        scheduleSave(table);
+    }
+
     function calculateRowAmount(row) {
         var sqftInput = row.querySelector('.itemSqftInput');
         var qtyInput = row.querySelector('.itemQtyInput');
@@ -309,8 +885,11 @@
         var sqftRaw = String(sqftInput.value || '').trim();
         var qtyRaw = String(qtyInput.value || '').trim();
         var rateRaw = String(rateInput.value || '').trim();
+        var dayInput = dayColumnVisible ? row.querySelector('.itemDayInput') : null;
+        var dayRaw = dayInput ? String(dayInput.value || '').trim() : '';
+        var dayActive = dayColumnVisible && isCalcFieldActive(dayRaw);
 
-        if (!isCalcFieldActive(sqftRaw) && !isCalcFieldActive(qtyRaw) && !isCalcFieldActive(rateRaw)) {
+        if (!isCalcFieldActive(sqftRaw) && !isCalcFieldActive(qtyRaw) && !isCalcFieldActive(rateRaw) && !dayActive) {
             amtInput.value = '';
             return 0;
         }
@@ -324,7 +903,8 @@
         }
 
         var rate = parseAmountOrDefault(rateInput.value, 1);
-        var amount = sqft * qty * rate;
+        var day = dayColumnVisible ? parseAmountOrDefault(dayRaw, 1) : 1;
+        var amount = sqft * qty * rate * day;
 
         amtInput.value = formatAmount(amount);
         return amount;
@@ -485,7 +1065,8 @@
                     description: fields.description ? fields.description.value : '',
                     size: fields.size ? fields.size.value : '',
                     qty: fields.qty ? fields.qty.value : '',
-                    unit: fields.sqft ? fields.sqft.value : ''
+                    unit: fields.sqft ? fields.sqft.value : '',
+                    day: fields.day ? fields.day.value : ''
                 };
 
                 if (!hideFinancials) {
@@ -520,7 +1101,8 @@
                 eventDate: headerFieldValue('.eventDateInput', 'eventDate'),
                 quotationDate: headerFieldValue('.quotationDateInput', 'quotationDate')
             },
-            groups: groups
+            groups: groups,
+            dayColumnVisible: dayColumnVisible
         };
 
         if (!hideFinancials) {
@@ -542,7 +1124,7 @@
             }
 
             return group.items.some(function (item) {
-                return ['name', 'description', 'size', 'qty', 'unit', 'rate'].some(function (field) {
+                return ['name', 'description', 'size', 'qty', 'unit', 'rate', 'day'].some(function (field) {
                     return String(item[field] || '').trim() !== '';
                 });
             });
@@ -580,6 +1162,10 @@
 
         if (fields.qty) {
             fields.qty.value = data.qty || '';
+        }
+
+        if (fields.day) {
+            fields.day.value = data.day || '';
         }
 
         if (fields.rate && !hideFinancials) {
@@ -636,13 +1222,13 @@
         tbody.className = 'estimate-group';
         tbody.innerHTML =
             '<tr>' +
-                '<th colspan="7">' + buildGroupHeaderHtml() + '</th>' +
+                '<th colspan="' + groupColspan() + '">' + buildGroupHeaderHtml() + '</th>' +
                 '<th class="' + subtotalCellClass + '"><div class="secHdrT2"><span class="tclr02 group-subtotal">0</span></div></th>' +
                 '<th class="no-print"><span class="closeBtnGroup" title="Delete Group">Close</span></th>' +
             '</tr>' +
             rowsHtml +
             '<tr class="add-row-tr no-print">' +
-                '<td colspan="9">' +
+                '<td colspan="' + fullColspan() + '">' +
                     '<div class="adRowBtnBx">' +
                         '<span class="addRowBtn">Add Row</span>' +
                     '</div>' +
@@ -654,6 +1240,8 @@
         if (select && groupData && groupData.categoryId) {
             select.value = groupData.categoryId;
         }
+
+        enhanceCategorySelect(select);
 
         var itemRows = tbody.querySelectorAll('tr.item-row');
 
@@ -671,6 +1259,7 @@
 
         estimateData = data;
         isRestoring = true;
+        dayColumnVisible = estimateNeedsDayColumn(data);
 
         try {
             if (data.header) {
@@ -704,6 +1293,7 @@
             }
 
             setRateMode(data.rateMode || (isVendorMode ? 'b2v' : 'd2c'), table, false);
+            syncDayColumn(table);
             if (isVendorMode) {
                 normalizeVendorRequirementRows(table);
             } else {
@@ -1569,18 +2159,20 @@
         tbody.className = 'estimate-group';
         tbody.innerHTML =
             '<tr>' +
-                '<th colspan="7">' + buildGroupHeaderHtml() + '</th>' +
+                '<th colspan="' + groupColspan() + '">' + buildGroupHeaderHtml() + '</th>' +
                 '<th class="' + subtotalCellClass + '"><div class="secHdrT2"><span class="tclr02 group-subtotal">0</span></div></th>' +
                 '<th class="no-print"><span class="closeBtnGroup" title="Delete Group">Close</span></th>' +
             '</tr>' +
             buildItemRow() +
             '<tr class="add-row-tr no-print">' +
-                '<td colspan="9">' +
+                '<td colspan="' + fullColspan() + '">' +
                     '<div class="adRowBtnBx">' +
                         '<span class="addRowBtn">Add Row</span>' +
                     '</div>' +
                 '</td>' +
             '</tr>';
+
+        enhanceCategorySelect(tbody.querySelector('.categorySelect'));
 
         return tbody;
     }
@@ -2564,6 +3156,7 @@
 
         document.querySelectorAll('.categorySelect').forEach(function (select) {
             select.disabled = readOnly;
+            syncCategoryCombo(select);
         });
 
         document.querySelectorAll('.rateToggleBtn').forEach(function (button) {
@@ -2635,6 +3228,8 @@
         }
 
         applyState(estimateData, table);
+        enhanceCategorySelects(table);
+        bindCategoryCombos();
         resizeAllItemNameFields(table);
         setLockedUI(isLocked);
         bindProfitCalculator(table);
@@ -2665,7 +3260,7 @@
 
             var row = event.target.closest('tr.item-row');
 
-            if (row && event.target.matches('.itemSqftInput, .itemQtyInput, .itemRateInput')) {
+            if (row && event.target.matches('.itemSqftInput, .itemQtyInput, .itemDayInput, .itemRateInput')) {
                 recalculateFromRow(row, table);
                 return;
             }
@@ -2749,6 +3344,38 @@
 
         table.addEventListener('click', function (event) {
             if (isReadOnly()) {
+                return;
+            }
+
+            var addDayBtn = event.target.closest('.addDayBtn');
+
+            if (addDayBtn) {
+                setDayColumn(table, true);
+                var firstDay = table.querySelector('.itemDayInput');
+
+                if (firstDay) {
+                    firstDay.focus();
+                }
+
+                return;
+            }
+
+            var removeDayBtn = event.target.closest('.removeDayBtn');
+
+            if (removeDayBtn) {
+                var hasDayValue = false;
+
+                table.querySelectorAll('.itemDayInput').forEach(function (input) {
+                    if (String(input.value || '').trim() !== '') {
+                        hasDayValue = true;
+                    }
+                });
+
+                if (hasDayValue && !window.confirm('Remove the Day column? Line totals will no longer be multiplied by day.')) {
+                    return;
+                }
+
+                setDayColumn(table, false);
                 return;
             }
 
