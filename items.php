@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/v2_gate.php';
 require_once __DIR__ . '/api/db.php';
 require_once __DIR__ . '/api/auth.php';
 
