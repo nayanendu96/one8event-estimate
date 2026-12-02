@@ -126,7 +126,7 @@ function vr_renderEstimateGroup(array $categories)
 <meta name="HandheldFriendly" content="true">
 <meta name="viewport" content="width=device-width, initial-scale=0.666667, maximum-scale=0.666667, user-scalable=0">
 <meta name="viewport" content="width=device-width">
-<link href="css/style.css" rel="stylesheet" type="text/css" />
+<link href="css/style.css?v=8" rel="stylesheet" type="text/css" />
 <script>
     var estimateCategories = <?php echo json_encode($categories, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT); ?>;
     var estimateId = '';
@@ -148,7 +148,7 @@ function vr_renderEstimateGroup(array $categories)
         documentTitle: 'Vendor Requirement by ONE8 EVENT X'
     };
 </script>
-<script src="js/estimate.js" defer></script>
+<script src="js/estimate.js?v=13" defer></script>
 </head>
 <body class="vendor-requirement-page">
 <header>
@@ -200,7 +200,7 @@ function vr_renderEstimateGroup(array $categories)
                     <th style="width: 20%;">DESCRIPTION</th>
                     <th style="width: 9%;">SIZE</th>
                     <th style="width: 5%;">SQFT</th>
-                    <th style="width: 4%;">QTY</th>
+                    <th class="qtyHeadCell" style="width: 4%;">QTY<span class="addDayBtn no-print" title="Add a Day column">+ Day</span></th>
                     <th style="width: 6%;">RATE</th>
                     <th style="width: 8%;">AMT</th>
                     <th style="width: 10%;">SUB TOTAL</th>

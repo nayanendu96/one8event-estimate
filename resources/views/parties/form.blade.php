@@ -1,0 +1,162 @@
+@extends('layouts.admin')
+
+@section('title', $party->exists ? 'Edit party' : 'Add party')
+
+@section('content')
+<div class="pageHead">
+    <h1>{{ $party->exists ? 'Edit party' : 'Add party' }}</h1>
+    <a class="btn" href="{{ route('parties.index') }}">Back</a>
+</div>
+
+@if ($errors->any())
+    <p class="formError">Fix the highlighted fields.</p>
+@endif
+
+<form class="formCard" method="post" action="{{ $party->exists ? route('parties.update', $party) : route('parties.store') }}">
+    @csrf
+    @if ($party->exists)
+        @method('patch')
+    @endif
+
+    <h2 class="sectionTitle">Business</h2>
+    <div class="fieldGrid">
+        <label class="field">
+            <span>Business name</span>
+            <input type="text" name="business_name" value="{{ old('business_name', $party->business_name) }}" required>
+            @error('business_name') <span class="formError">{{ $message }}</span> @enderror
+        </label>
+        <label class="field">
+            <span>Short name</span>
+            <input type="text" name="business_shortname" value="{{ old('business_shortname', $party->business_shortname) }}" required>
+            @error('business_shortname') <span class="formError">{{ $message }}</span> @enderror
+        </label>
+    </div>
+
+    <h2 class="sectionTitle">GST details</h2>
+    <div class="fieldGrid">
+        <label class="field">
+            <span>GSTIN</span>
+            <input type="text" name="gstin" id="gstin" value="{{ old('gstin', $party->gstin) }}" maxlength="15" autocapitalize="characters">
+            @error('gstin') <span class="formError">{{ $message }}</span> @enderror
+        </label>
+        <label class="field">
+            <span>State</span>
+            <select name="state" id="state">
+                <option value="">Select state</option>
+                @foreach ($states as $state)
+                    <option value="{{ $state }}" @selected(old('state', $party->state) === $state)>{{ $state }}</option>
+                @endforeach
+            </select>
+            @error('state') <span class="formError">{{ $message }}</span> @enderror
+        </label>
+    </div>
+    <label class="field">
+        <span>GST address</span>
+        <textarea name="gst_address">{{ old('gst_address', $party->gst_address) }}</textarea>
+        @error('gst_address') <span class="formError">{{ $message }}</span> @enderror
+    </label>
+
+    <h2 class="sectionTitle">Address</h2>
+    <label class="field">
+        <span>Current address</span>
+        <textarea name="current_address">{{ old('current_address', $party->current_address) }}</textarea>
+        @error('current_address') <span class="formError">{{ $message }}</span> @enderror
+    </label>
+
+    <div class="sectionHead">
+        <h2 class="sectionTitle">Contact persons</h2>
+        <button class="iconBtn" type="button" id="addContact" aria-label="Add contact">
+            <i class="fa-solid fa-plus"></i>
+        </button>
+    </div>
+    <div class="contactList" id="contactList">
+        @foreach ($contacts as $index => $contact)
+            <div class="contactRow">
+                <label class="field">
+                    <span>Name</span>
+                    <input type="text" name="contacts[{{ $index }}][name]" value="{{ $contact['name'] }}">
+                    @error('contacts.'.$index.'.name') <span class="formError">{{ $message }}</span> @enderror
+                </label>
+                <label class="field">
+                    <span>Phone</span>
+                    <input type="text" name="contacts[{{ $index }}][phone]" value="{{ $contact['phone'] }}">
+                    @error('contacts.'.$index.'.phone') <span class="formError">{{ $message }}</span> @enderror
+                </label>
+                <button class="btn contactRemove" type="button">Remove</button>
+            </div>
+        @endforeach
+    </div>
+
+    <div class="formActions">
+        <button class="btn" type="submit">Save party</button>
+    </div>
+</form>
+@endsection
+
+@push('scripts')
+<script>
+    (function () {
+        var stateCodes = @json($stateCodes);
+        var gstin = document.getElementById('gstin');
+        var state = document.getElementById('state');
+        var list = document.getElementById('contactList');
+        var addButton = document.getElementById('addContact');
+
+        var appliedCode = gstin.value.replace(/\s+/g, '').toUpperCase().slice(0, 2);
+
+        function fillState() {
+            var value = gstin.value.replace(/\s+/g, '').toUpperCase();
+            gstin.value = value;
+            var code = value.slice(0, 2);
+            if (code.length < 2 || code === appliedCode) {
+                return;
+            }
+            appliedCode = code;
+            var name = stateCodes[code];
+            if (name) {
+                state.value = name;
+            }
+        }
+
+        gstin.addEventListener('input', fillState);
+
+        function reindex() {
+            list.querySelectorAll('.contactRow').forEach(function (row, index) {
+                row.querySelectorAll('input').forEach(function (input) {
+                    input.name = input.name.replace(/contacts\[\d+]/, 'contacts[' + index + ']');
+                });
+            });
+        }
+
+        function bindRemove(button) {
+            button.addEventListener('click', function () {
+                var rows = list.querySelectorAll('.contactRow');
+                if (rows.length === 1) {
+                    rows[0].querySelectorAll('input').forEach(function (input) {
+                        input.value = '';
+                    });
+                    return;
+                }
+                button.closest('.contactRow').remove();
+                reindex();
+            });
+        }
+
+        list.querySelectorAll('.contactRemove').forEach(bindRemove);
+
+        addButton.addEventListener('click', function () {
+            var row = list.querySelector('.contactRow').cloneNode(true);
+            row.querySelectorAll('input').forEach(function (input) {
+                input.value = '';
+            });
+            row.querySelectorAll('.formError').forEach(function (error) {
+                error.remove();
+            });
+            list.appendChild(row);
+            reindex();
+            bindRemove(row.querySelector('.contactRemove'));
+            row.querySelector('input').focus();
+        });
+    })();
+</script>
+@endpush

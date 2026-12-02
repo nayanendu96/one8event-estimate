@@ -357,7 +357,7 @@ function estimate_has_items(array $data)
         }
 
         foreach ($group['items'] as $item) {
-            foreach (['name', 'description', 'size', 'qty', 'unit', 'rate'] as $field) {
+            foreach (['name', 'description', 'size', 'qty', 'unit', 'rate', 'day'] as $field) {
                 if (trim((string) ($item[$field] ?? '')) !== '') {
                     return true;
                 }

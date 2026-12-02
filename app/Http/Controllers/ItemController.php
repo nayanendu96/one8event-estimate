@@ -1,0 +1,159 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\EstimateItem;
+use App\Services\EstimateBridge;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+
+class ItemController extends Controller
+{
+    public function index(Request $request)
+    {
+        EstimateBridge::actingAs(Auth::user());
+        $conn = EstimateBridge::connection();
+
+        if ($conn) {
+            estimate_ensure_item_table($conn);
+            $conn->close();
+        }
+
+        $showHidden = (string) $request->query('show_hidden', '') === '1';
+        $searchQuery = trim((string) $request->query('q', ''));
+
+        $items = EstimateItem::query()
+            ->when(!$showHidden, fn ($query) => $query->where('is_hidden', 0))
+            ->when($searchQuery !== '', fn ($query) => $query->where('item_name', 'like', '%'.$searchQuery.'%'))
+            ->orderBy('item_name')
+            ->get();
+
+        return view('items.index', [
+            'items' => $items,
+            'showHidden' => $showHidden,
+            'searchQuery' => $searchQuery,
+        ]);
+    }
+
+    public function save(Request $request)
+    {
+        EstimateBridge::actingAs(Auth::user());
+
+        if (!Auth::user()->allows('items.manage')) {
+            abort(403);
+        }
+
+        $id = (int) $request->input('id', 0);
+        $itemName = trim((string) $request->input('item_name', ''));
+        $unit = trim((string) $request->input('unit', ''));
+        $b2bRate = trim((string) $request->input('b2b_rate', ''));
+        $d2cRate = trim((string) $request->input('d2c_rate', ''));
+        $b2vRate = trim((string) $request->input('b2v_rate', ''));
+
+        if ($itemName === '') {
+            abort(400, 'Item name is required');
+        }
+
+        $conn = EstimateBridge::connection();
+
+        if (!$conn) {
+            abort(500, 'Database connection failed');
+        }
+
+        estimate_ensure_item_table($conn);
+        $conn->close();
+
+        if ($id > 0) {
+            $updated = EstimateItem::query()
+                ->where('id', $id)
+                ->where('is_hidden', 0)
+                ->update([
+                    'item_name' => $itemName,
+                    'unit' => $unit,
+                    'b2b_rate' => $b2bRate,
+                    'd2c_rate' => $d2cRate,
+                    'b2v_rate' => $b2vRate,
+                ]);
+
+            if (!$updated) {
+                abort(404, 'Item not found');
+            }
+        } else {
+            EstimateItem::query()->create([
+                'item_name' => $itemName,
+                'unit' => $unit,
+                'b2b_rate' => $b2bRate,
+                'd2c_rate' => $d2cRate,
+                'b2v_rate' => $b2vRate,
+                'is_hidden' => 0,
+            ]);
+        }
+
+        return $this->redirectToIndex($request);
+    }
+
+    public function hide(Request $request, int $id)
+    {
+        EstimateBridge::actingAs(Auth::user());
+
+        if (!Auth::user()->allows('items.manage')) {
+            abort(403);
+        }
+
+        if ($id <= 0) {
+            abort(400, 'Invalid request');
+        }
+
+        $hidden = EstimateItem::query()
+            ->where('id', $id)
+            ->where('is_hidden', 0)
+            ->update(['is_hidden' => 1]);
+
+        if (!$hidden) {
+            abort(404, 'Item not found');
+        }
+
+        return $this->redirectToIndex($request);
+    }
+
+    public function restore(Request $request, int $id)
+    {
+        EstimateBridge::actingAs(Auth::user());
+
+        if (!Auth::user()->allows('items.manage')) {
+            abort(403);
+        }
+
+        if ($id <= 0) {
+            abort(400, 'Invalid request');
+        }
+
+        $restored = EstimateItem::query()
+            ->where('id', $id)
+            ->where('is_hidden', 1)
+            ->update(['is_hidden' => 0]);
+
+        if (!$restored) {
+            abort(404, 'Item not found');
+        }
+
+        return $this->redirectToIndex($request);
+    }
+
+    private function redirectToIndex(Request $request)
+    {
+        $params = [];
+
+        if ((string) $request->input('show_hidden', '') === '1') {
+            $params['show_hidden'] = '1';
+        }
+
+        $search = trim((string) $request->input('q', ''));
+
+        if ($search !== '') {
+            $params['q'] = $search;
+        }
+
+        return redirect()->route('items.index', $params);
+    }
+}

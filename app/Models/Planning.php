@@ -1,0 +1,44 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+
+class Planning extends Model
+{
+    protected $fillable = [
+        'estimate_id',
+        'company_name',
+        'event_date',
+        'notes',
+    ];
+
+    protected function casts(): array
+    {
+        return [
+            'event_date' => 'date',
+        ];
+    }
+
+    public function estimate(): BelongsTo
+    {
+        return $this->belongsTo(Estimate::class, 'estimate_id', 'id');
+    }
+
+    public function lines(): HasMany
+    {
+        return $this->hasMany(PlanningLine::class)->orderBy('sort')->orderBy('id');
+    }
+
+    public function manpower(): HasMany
+    {
+        return $this->hasMany(PlanningManpower::class)->orderBy('id');
+    }
+
+    public function advances(): HasMany
+    {
+        return $this->hasMany(PlanningAdvance::class)->orderBy('paid_on')->orderBy('id');
+    }
+}

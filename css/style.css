@@ -527,7 +527,9 @@ body.estimate-spectator .closeBtn,
 body.estimate-spectator .closeBtnGroup,
 body.estimate-spectator .groupDragHandle,
 body.estimate-spectator .itemDragHandle,
-body.estimate-spectator .addDiscountBtn {
+body.estimate-spectator .addDiscountBtn,
+body.estimate-spectator .addDayBtn,
+body.estimate-spectator .removeDayBtn {
   pointer-events: none;
   opacity: 0.45;
 }
@@ -574,7 +576,9 @@ body.estimate-locked .closeBtn,
 body.estimate-locked .closeBtnGroup,
 body.estimate-locked .groupDragHandle,
 body.estimate-locked .itemDragHandle,
-body.estimate-locked .addDiscountBtn {
+body.estimate-locked .addDiscountBtn,
+body.estimate-locked .addDayBtn,
+body.estimate-locked .removeDayBtn {
   pointer-events: none;
   opacity: 0.45;
 }
@@ -782,6 +786,22 @@ tr.add-row-tr.is-drop-target td {
 }
 .frmTable .tbdy-footer .addDiscountBtn.is-hidden {
   display: none;
+}
+.frmTable thead .addDayBtn,
+.frmTable thead .removeDayBtn {
+  display: inline-block;
+  margin-left: 6px;
+  color: #0066ff;
+  cursor: pointer;
+  font-size: 11px;
+  font-weight: bold;
+  text-transform: none;
+}
+.frmTable thead .addDayBtn.is-hidden {
+  display: none;
+}
+.frmTable thead .removeDayBtn {
+  color: #d8000a;
 }
 .frmTable .tbdy-footer .amount-in-words {
   vertical-align: top;
