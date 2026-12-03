@@ -23,6 +23,7 @@ class Vendor extends Model
         'account_number',
         'ifsc',
         'branch',
+        'note',
     ];
 
     protected function casts(): array

@@ -56,6 +56,7 @@
                         $vendor->phone,
                         $vendor->contact_name,
                         $vendor->contact_phone,
+                        $vendor->note,
                     ])));
                 @endphp
                 <tr class="vendorRow" data-search="{{ $searchText }}" data-category="{{ $vendor->category_id ?? '' }}">
