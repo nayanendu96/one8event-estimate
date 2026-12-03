@@ -9,7 +9,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=0.666667, maximum-scale=0.666667, user-scalable=0">
 <meta name="viewport" content="width=device-width">
 
-<link href="css/style.css?v=11" rel="stylesheet" type="text/css" />
+<link href="css/style.css?v=12" rel="stylesheet" type="text/css" />
 <link href="css/print.css" rel="stylesheet" media="print" />
 <style media="print">
   .frmTable table {
@@ -27,6 +27,7 @@
 </style>
 <script>
     var estimateCategories = @json($categories);
+    var estimateParties = @json($parties ?? []);
     var estimateId = @json($estimateId);
     var estimateData = @json($estimateData);
     var estimateLocked = {{ $estimateLocked ? 'true' : 'false' }};
@@ -63,7 +64,7 @@
         };
     })();
 </script>
-<script src="js/estimate.js?v=13" defer></script>
+<script src="js/estimate.js?v=14" defer></script>
 <style>
     .appTopbar {
         position: fixed;
@@ -223,7 +224,15 @@
             <table>
                 <tr>
                     <th style="border-right: none;">ORGANISATION NAME</th>
-                    <td style="border-left: none; border-right: none;"><input type="text" placeholder="" class="txtfld companyNameInput"></td>
+                    <td style="border-left: none; border-right: none;">
+                        <div class="orgPicker">
+                            <input type="text" placeholder="Search party" class="txtfld companyNameInput" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="orgPickerList">
+                            @if ($canEdit)
+                            <button type="button" class="orgPickerAdd no-print" aria-label="Add organisation">+</button>
+                            @endif
+                            <div class="orgPickerList no-print" id="orgPickerList" hidden></div>
+                        </div>
+                    </td>
                     <th style="border-right: none; border-left: none;">QUOTATION DATE</th>
                     <td style="border-left: none;"><input type="text" placeholder="" class="txtfld quotationDateInput" value="{{ $defaultQuotationDate }}"></td>
                 </tr>
@@ -430,6 +439,29 @@
     </div>
 </div>
 @endif
+
+<div class="orgDialog no-print" id="orgDialog" hidden>
+    <form class="orgDialogCard" id="orgDialogForm">
+        <h2>Add organisation</h2>
+        <label>
+            <span>Name</span>
+            <input type="text" name="business_name" required maxlength="255" autocomplete="off">
+        </label>
+        <label>
+            <span>Short name</span>
+            <input type="text" name="business_shortname" required maxlength="64" autocomplete="off">
+        </label>
+        <label>
+            <span>Address</span>
+            <textarea name="current_address" maxlength="1000" rows="3"></textarea>
+        </label>
+        <p class="orgDialogError" hidden></p>
+        <div class="orgDialogActions">
+            <button type="button" class="orgDialogCancel">Cancel</button>
+            <button type="submit">Add</button>
+        </div>
+    </form>
+</div>
 
 @if ((string) request('start') === '1')
 <script>

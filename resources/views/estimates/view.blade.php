@@ -96,7 +96,7 @@
         csrfToken: @json(csrf_token())
     };
 </script>
-<script src="{{ $appBase }}/js/estimate.js?v=13" defer></script>
+<script src="{{ $appBase }}/js/estimate.js?v=14" defer></script>
 </head>
 <body class="{{ $bodyClass }}">
 <div class="quotationViewBar no-print">

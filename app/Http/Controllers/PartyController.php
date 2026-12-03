@@ -37,6 +37,17 @@ class PartyController extends Controller
             ->with('status', $party->business_name.' added.');
     }
 
+    public function quick(Request $request)
+    {
+        $party = $this->saveParty($request, new Party());
+
+        return response()->json([
+            'id' => $party->id,
+            'name' => $party->business_name,
+            'address' => $party->current_address ?: '',
+        ]);
+    }
+
     public function edit(Party $party)
     {
         $party->load('contacts');

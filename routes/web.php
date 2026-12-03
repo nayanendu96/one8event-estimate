@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Auth\LoginController;
+use App\Http\Controllers\CategoryController;
 use App\Http\Controllers\EstimateApiController;
 use App\Http\Controllers\EstimatePageController;
 use App\Http\Controllers\ItemController;
@@ -59,6 +60,10 @@ Route::middleware('auth')->group(function () {
             ->name('users.file');
     });
 
+    Route::post('/parties/quick', [PartyController::class, 'quick'])
+        ->middleware('access:estimates.create')
+        ->name('parties.quick');
+
     Route::middleware('access:parties.manage')->group(function () {
         Route::get('/parties', [PartyController::class, 'index'])->name('parties.index');
         Route::get('/parties/create', [PartyController::class, 'create'])->name('parties.create');
@@ -76,6 +81,9 @@ Route::middleware('auth')->group(function () {
         Route::patch('/vendors/{vendor}', [VendorMasterController::class, 'update'])->name('vendors.update');
         Route::post('/vendors/{vendor}/delete', [VendorMasterController::class, 'destroy'])->name('vendors.destroy');
     });
+
+    Route::get('/categories', [CategoryController::class, 'index'])->middleware('access:items.manage')->name('categories.index');
+    Route::post('/categories', [CategoryController::class, 'store'])->middleware('access:items.manage')->name('categories.store');
 
     Route::get('/items', [ItemController::class, 'index'])->middleware('access:items.manage')->name('items.index');
     Route::post('/items', [ItemController::class, 'save'])->middleware('access:items.manage')->name('items.save');

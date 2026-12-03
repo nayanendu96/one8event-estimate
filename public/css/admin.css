@@ -17,9 +17,31 @@ body {
 
 a { color: var(--ink); }
 
-.topbar {
+.versionBanner {
     position: fixed;
     top: 0;
+    left: 0;
+    right: 0;
+    z-index: 50;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 14px;
+    height: 36px;
+    padding: 0 16px;
+    background: var(--ink);
+    color: #fff;
+    font-size: 13px;
+}
+
+.versionBanner a {
+    color: #fff;
+    font-weight: 700;
+}
+
+.topbar {
+    position: fixed;
+    top: 36px;
     left: 0;
     right: 0;
     z-index: 40;
@@ -102,7 +124,7 @@ a { color: var(--ink); }
 }
 
 .page {
-    margin-top: 56px;
+    margin-top: 92px;
     padding: 24px;
 }
 
@@ -465,6 +487,7 @@ tr.is-muted { color: #888; background: #fafafa; }
     min-height: 100vh;
     display: grid;
     place-items: center;
+    padding-top: 36px;
     background: var(--paper);
 }
 
@@ -501,7 +524,7 @@ tr.is-muted { color: #888; background: #fafafa; }
 
 .sideDock {
     position: fixed;
-    top: 56px;
+    top: 92px;
     left: 0;
     bottom: 0;
     z-index: 35;

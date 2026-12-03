@@ -2698,6 +2698,305 @@
         btn.disabled = !estimateId;
     }
 
+    function bindOrganisationPicker() {
+        var input = document.querySelector('.orgPicker .companyNameInput');
+        var picker = input ? input.closest('.orgPicker') : null;
+
+        if (!input || !picker) {
+            return;
+        }
+
+        var list = picker.querySelector('.orgPickerList');
+        var addButton = picker.querySelector('.orgPickerAdd');
+        var dialog = document.getElementById('orgDialog');
+        var form = document.getElementById('orgDialogForm');
+        var parties = Array.isArray(window.estimateParties) ? window.estimateParties.slice() : [];
+        var committed = input.value || '';
+        var activeIndex = -1;
+
+        function partyMatches(party, query) {
+            return String(party.name || '').toLowerCase().indexOf(query) !== -1;
+        }
+
+        function findParty(name) {
+            var query = String(name || '').trim().toLowerCase();
+
+            if (!query) {
+                return null;
+            }
+
+            return parties.find(function (party) {
+                return String(party.name || '').trim().toLowerCase() === query;
+            }) || null;
+        }
+
+        function visibleParties() {
+            var query = input.value.trim().toLowerCase();
+
+            return parties.filter(function (party) {
+                return query === '' || partyMatches(party, query);
+            });
+        }
+
+        function closeList() {
+            if (list) {
+                list.hidden = true;
+            }
+
+            input.setAttribute('aria-expanded', 'false');
+            activeIndex = -1;
+        }
+
+        function renderList() {
+            if (!list || isReadOnly()) {
+                closeList();
+                return;
+            }
+
+            var rows = visibleParties();
+            list.innerHTML = '';
+            activeIndex = -1;
+
+            if (!rows.length) {
+                closeList();
+                return;
+            }
+
+            rows.forEach(function (party, index) {
+                var button = document.createElement('button');
+                button.type = 'button';
+                button.className = 'orgPickerOption';
+                button.textContent = party.name;
+                button.addEventListener('mousedown', function (event) {
+                    event.preventDefault();
+                    chooseParty(party);
+                });
+                button.addEventListener('mouseenter', function () {
+                    activeIndex = index;
+                    markActive();
+                });
+                list.appendChild(button);
+            });
+
+            list.hidden = false;
+            input.setAttribute('aria-expanded', 'true');
+        }
+
+        function markActive() {
+            if (!list) {
+                return;
+            }
+
+            list.querySelectorAll('.orgPickerOption').forEach(function (button, index) {
+                button.classList.toggle('is-active', index === activeIndex);
+            });
+        }
+
+        function chooseParty(party) {
+            input.value = party.name;
+            committed = party.name;
+            closeList();
+
+            if (party.address) {
+                var address = document.querySelector('.organisationAddressInput');
+
+                if (address && !isReadOnly()) {
+                    address.value = party.address;
+                }
+            }
+
+            updateDocumentTitle();
+
+            var tableEl = document.querySelector('.frmTable table');
+
+            if (tableEl) {
+                scheduleSave(tableEl);
+            }
+        }
+
+        function suggestShortName(name) {
+            return String(name || '').trim().replace(/\s+/g, ' ').slice(0, 64);
+        }
+
+        input.addEventListener('focus', function () {
+            renderList();
+        });
+
+        input.addEventListener('input', function () {
+            updateDocumentTitle();
+            renderList();
+        });
+
+        input.addEventListener('keydown', function (event) {
+            var options = list ? list.querySelectorAll('.orgPickerOption') : [];
+
+            if (event.key === 'ArrowDown' && options.length) {
+                event.preventDefault();
+                activeIndex = Math.min(activeIndex + 1, options.length - 1);
+                markActive();
+                return;
+            }
+
+            if (event.key === 'ArrowUp' && options.length) {
+                event.preventDefault();
+                activeIndex = Math.max(activeIndex - 1, 0);
+                markActive();
+                return;
+            }
+
+            if (event.key === 'Enter' && !list.hidden && options.length) {
+                event.preventDefault();
+                var index = activeIndex >= 0 ? activeIndex : 0;
+                var rows = visibleParties();
+
+                if (rows[index]) {
+                    chooseParty(rows[index]);
+                }
+                return;
+            }
+
+            if (event.key === 'Escape') {
+                closeList();
+            }
+        });
+
+        input.addEventListener('blur', function () {
+            window.setTimeout(function () {
+                var exact = findParty(input.value);
+
+                if (exact) {
+                    if (input.value !== exact.name || committed !== exact.name) {
+                        chooseParty(exact);
+                    } else {
+                        closeList();
+                    }
+                    return;
+                }
+
+                input.value = committed;
+                closeList();
+                updateDocumentTitle();
+            }, 0);
+        });
+
+        document.addEventListener('mousedown', function (event) {
+            if (!picker.contains(event.target)) {
+                closeList();
+            }
+        });
+
+        if (!dialog || !form || !addButton) {
+            return;
+        }
+
+        var nameInput = form.querySelector('[name="business_name"]');
+        var shortInput = form.querySelector('[name="business_shortname"]');
+        var addressInput = form.querySelector('[name="current_address"]');
+        var errorEl = form.querySelector('.orgDialogError');
+        var shortTouched = false;
+
+        function showDialogError(message) {
+            errorEl.textContent = message;
+            errorEl.hidden = !message;
+        }
+
+        function closeDialog() {
+            dialog.hidden = true;
+            showDialogError('');
+        }
+
+        addButton.addEventListener('click', function () {
+            if (isReadOnly()) {
+                return;
+            }
+
+            closeList();
+            shortTouched = false;
+            form.reset();
+            showDialogError('');
+            dialog.hidden = false;
+            nameInput.focus();
+        });
+
+        nameInput.addEventListener('input', function () {
+            if (!shortTouched) {
+                shortInput.value = suggestShortName(nameInput.value);
+            }
+        });
+
+        shortInput.addEventListener('input', function () {
+            shortTouched = shortInput.value.trim() !== '';
+        });
+
+        form.querySelector('.orgDialogCancel').addEventListener('click', closeDialog);
+
+        dialog.addEventListener('mousedown', function (event) {
+            if (event.target === dialog) {
+                closeDialog();
+            }
+        });
+
+        document.addEventListener('keydown', function (event) {
+            if (event.key === 'Escape' && !dialog.hidden) {
+                closeDialog();
+            }
+        });
+
+        form.addEventListener('submit', function (event) {
+            event.preventDefault();
+
+            if (isReadOnly()) {
+                return;
+            }
+
+            var token = document.querySelector('meta[name="csrf-token"]');
+            var submit = form.querySelector('[type="submit"]');
+            submit.disabled = true;
+            showDialogError('');
+
+            fetch((window.estimateAppBase || '') + '/parties/quick', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Accept': 'application/json',
+                    'X-CSRF-TOKEN': token ? token.getAttribute('content') : ''
+                },
+                body: JSON.stringify({
+                    business_name: nameInput.value,
+                    business_shortname: shortInput.value,
+                    current_address: addressInput.value
+                })
+            }).then(function (response) {
+                return response.json().then(function (body) {
+                    return { ok: response.ok, body: body };
+                });
+            }).then(function (result) {
+                if (!result.ok) {
+                    var errors = result.body && result.body.errors ? result.body.errors : {};
+                    var first = Object.keys(errors).map(function (key) {
+                        return errors[key] && errors[key][0];
+                    }).filter(Boolean)[0];
+                    showDialogError(first || (result.body && result.body.message) || 'Could not add the organisation.');
+                    return;
+                }
+
+                var party = {
+                    id: result.body.id,
+                    name: result.body.name,
+                    address: result.body.address || ''
+                };
+                parties.push(party);
+                window.estimateParties = parties;
+                closeDialog();
+                chooseParty(party);
+            }).catch(function () {
+                showDialogError('Could not add the organisation.');
+            }).finally(function () {
+                submit.disabled = false;
+            });
+        });
+    }
+
     function bindPrintTitle() {
         window.addEventListener('beforeprint', function () {
             updateDocumentTitle();
@@ -2728,6 +3027,16 @@
             button.disabled = readOnly;
         });
 
+        document.querySelectorAll('.orgPickerAdd').forEach(function (button) {
+            button.disabled = readOnly;
+        });
+
+        if (readOnly) {
+            document.querySelectorAll('.orgPickerList').forEach(function (list) {
+                list.hidden = true;
+            });
+        }
+
         document.querySelectorAll('.estimateStartEditBtn').forEach(function (button) {
             button.disabled = isLocked;
         });
@@ -2735,7 +3044,7 @@
 
     document.addEventListener('DOMContentLoaded', function () {
         document.addEventListener('input', function (event) {
-            if (event.target.matches('.txtfld')) {
+            if (event.target.matches('.txtfld') && !event.target.matches('.companyNameInput')) {
                 uppercaseInput(event.target);
             }
 
@@ -2747,7 +3056,7 @@
                 updateDocumentTitle();
             }
 
-            if (event.target.matches('.projectTypeInput, .projectOwnerInput, .eventDateInput, .companyNameInput, .organisationAddressInput, .quotationDateInput')) {
+            if (event.target.matches('.projectTypeInput, .projectOwnerInput, .eventDateInput, .organisationAddressInput, .quotationDateInput')) {
                 var tableEl = document.querySelector('.frmTable table');
 
                 if (tableEl) {
@@ -2795,6 +3104,7 @@
         applyState(estimateData, table);
         resizeAllItemNameFields(table);
         setLockedUI(isLocked);
+        bindOrganisationPicker();
         bindProfitCalculator(table);
 
         table.addEventListener('change', function (event) {

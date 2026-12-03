@@ -10,6 +10,7 @@
     @stack('head')
 </head>
 <body>
+    @include('partials.version-banner')
     @php
         $account = auth()->user();
         $canUsers = $account->allows('users.manage');
@@ -21,7 +22,7 @@
         $canEstimateList = $account->allows('estimates.list');
         $canEstimateCreate = $account->allows('estimates.create');
         $canEstimate = $canEstimateList || $canEstimateCreate;
-        $section = request()->routeIs('users.*', 'items.*', 'access.*', 'parties.*', 'vendors.*') ? 'master' : 'estimate';
+        $section = request()->routeIs('users.*', 'items.*', 'categories.*', 'access.*', 'parties.*', 'vendors.*') ? 'master' : 'estimate';
         $estimateUrl = $canEstimateList
             ? ($account->isManager() ? route('estimates.manager') : route('estimates.index'))
             : route('estimate.editor');
@@ -65,6 +66,10 @@
                 <a class="sideLink @if (request()->routeIs('items.*')) is-current @endif" href="{{ route('items.index') }}">
                     <i class="fa-solid fa-box"></i>
                     <span>Items</span>
+                </a>
+                <a class="sideLink @if (request()->routeIs('categories.*')) is-current @endif" href="{{ route('categories.index') }}">
+                    <i class="fa-solid fa-tags"></i>
+                    <span>Item categories</span>
                 </a>
             @endif
             @if ($canParties)
