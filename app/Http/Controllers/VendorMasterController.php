@@ -99,6 +99,7 @@ class VendorMasterController extends Controller
             'account_number' => $this->blankToNull(preg_replace('/\s+/', '', (string) $request->input('account_number', ''))),
             'ifsc' => $this->blankToNull(strtoupper(preg_replace('/\s+/', '', (string) $request->input('ifsc', '')))),
             'branch' => $this->blankToNull(trim((string) $request->input('branch', ''))),
+            'note' => $this->blankToNull(trim((string) $request->input('note', ''))),
         ]);
 
         $validated = $request->validate([
@@ -117,6 +118,7 @@ class VendorMasterController extends Controller
             'account_number' => ['nullable', 'string', 'max:34'],
             'ifsc' => ['nullable', 'regex:/^[A-Z]{4}0[A-Z0-9]{6}$/'],
             'branch' => ['nullable', 'string', 'max:255'],
+            'note' => ['nullable', 'string', 'max:2000'],
         ], [
             'short_name.unique' => 'That short name is already used.',
             'category_id.required' => 'Choose a vendor category.',

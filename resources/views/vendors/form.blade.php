@@ -119,6 +119,13 @@
         </label>
     </div>
 
+    <h2 class="sectionTitle">Note</h2>
+    <label class="field">
+        <span>Note</span>
+        <textarea name="note" maxlength="2000" rows="4">{{ old('note', $vendor->note) }}</textarea>
+        @error('note') <span class="formError">{{ $message }}</span> @enderror
+    </label>
+
     <div class="formActions">
         <button class="btn" type="submit">Save vendor</button>
     </div>
