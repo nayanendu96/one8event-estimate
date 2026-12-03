@@ -7,6 +7,7 @@
     <link href="{{ asset('css/admin.css') }}" rel="stylesheet">
 </head>
 <body class="loginBody">
+    @include('partials.version-banner')
     <main class="loginCard">
         <h1>Woan Eight Event</h1>
         <p class="loginLead">Sign in to quotations</p>

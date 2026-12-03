@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\EstimateCategory;
+use App\Models\Party;
 use App\Services\EstimateBridge;
 use App\Services\EstimateMarkup;
 use DateTimeImmutable;
@@ -272,6 +273,15 @@ class EstimatePageController extends Controller
             'brandHtml' => estimate_company_brand_html(),
             'canEdit' => $user->allows('estimates.create') && !$estimateLocked,
             'quotationNumber' => $quotationNumber,
+            'parties' => Party::query()
+                ->orderBy('business_name')
+                ->get(['id', 'business_name', 'current_address', 'gst_address'])
+                ->map(fn (Party $party) => [
+                    'id' => $party->id,
+                    'name' => $party->business_name,
+                    'address' => $party->current_address ?: ($party->gst_address ?: ''),
+                ])
+                ->values(),
         ]);
     }
 

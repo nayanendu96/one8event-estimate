@@ -21,16 +21,45 @@ function estimate_env_value(string $key, string $default = ''): string
     return (string) $value;
 }
 
+function estimate_db_setting(string $key, string $default = ''): string
+{
+    $map = [
+        'DB_HOST' => 'database.connections.mysql.host',
+        'DB_DATABASE' => 'database.connections.mysql.database',
+        'DB_USERNAME' => 'database.connections.mysql.username',
+        'DB_PASSWORD' => 'database.connections.mysql.password',
+    ];
+
+    if (isset($map[$key]) && function_exists('config')) {
+        try {
+            $value = config($map[$key]);
+        } catch (Throwable $e) {
+            $value = null;
+        }
+
+        if (is_string($value) || is_numeric($value)) {
+            return (string) $value;
+        }
+    }
+
+    return estimate_env_value($key, $default);
+}
+
 global $db_host, $db_name, $db_user, $db_pass;
 
-$db_host = estimate_env_value('DB_HOST', '127.0.0.1');
-$db_name = estimate_env_value('DB_DATABASE', 'one8_estimates');
-$db_user = estimate_env_value('DB_USERNAME', 'root');
-$db_pass = estimate_env_value('DB_PASSWORD', '');
+$db_host = estimate_db_setting('DB_HOST', '127.0.0.1');
+$db_name = estimate_db_setting('DB_DATABASE', 'one8_estimates');
+$db_user = estimate_db_setting('DB_USERNAME', 'root');
+$db_pass = estimate_db_setting('DB_PASSWORD', '');
 
 function estimate_db_connect()
 {
     global $db_host, $db_name, $db_user, $db_pass;
+
+    $db_host = estimate_db_setting('DB_HOST', '127.0.0.1');
+    $db_name = estimate_db_setting('DB_DATABASE', 'one8_estimates');
+    $db_user = estimate_db_setting('DB_USERNAME', 'root');
+    $db_pass = estimate_db_setting('DB_PASSWORD', '');
 
     mysqli_report(MYSQLI_REPORT_OFF);
 
