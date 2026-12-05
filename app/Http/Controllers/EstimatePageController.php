@@ -101,6 +101,7 @@ class EstimatePageController extends Controller
             'estimates' => $estimates,
             'todayIst' => $todayIst,
             'acceptedAmountTotal' => $acceptedAmountTotal,
+            'parties' => $this->quotationParties(),
         ]);
     }
 
@@ -127,6 +128,7 @@ class EstimatePageController extends Controller
 
         return view('estimates.manager', [
             'estimates' => $estimates,
+            'parties' => $this->quotationParties(),
         ]);
     }
 
@@ -504,6 +506,18 @@ class EstimatePageController extends Controller
         estimate_ensure_table($conn);
 
         return $conn;
+    }
+
+    private function quotationParties(): array
+    {
+        return Party::query()
+            ->orderBy('business_name')
+            ->pluck('business_name')
+            ->map(fn ($name) => trim((string) $name))
+            ->filter(fn ($name) => $name !== '')
+            ->unique(fn ($name) => mb_strtolower($name))
+            ->values()
+            ->all();
     }
 
     private function estimateId($value): string

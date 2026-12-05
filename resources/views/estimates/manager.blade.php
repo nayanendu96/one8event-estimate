@@ -13,6 +13,7 @@
 @if (empty($estimates))
     <p class="empty">No quotations saved yet.</p>
 @else
+    @include('estimates.partials.party-filter')
     <div class="tableWrap">
         <table class="data">
             <thead>
@@ -32,7 +33,7 @@
                         $viewUrl = route('quotations.show', $id);
                         $quotationNumber = trim((string) ($estimate['quotation_number'] ?? ''));
                     @endphp
-                    <tr class="quotationRow" data-view="{{ $viewUrl }}">
+                    <tr class="quotationRow" data-view="{{ $viewUrl }}" data-company="{{ $company }}">
                         <td><a class="rowLink" href="{{ $viewUrl }}">{{ $quotationNumber !== '' ? $quotationNumber : '—' }}</a></td>
                         <td>{{ $company !== '' ? $company : '—' }}</td>
                         <td>{!! estimate_format_datetime($dateValue) !!}</td>
@@ -68,9 +69,11 @@
 
 @push('scripts')
 <script>
-    window.estimateListConfig = window.estimateListConfig || {};
+    window.estimateListConfig = {
+        parties: @json($parties ?? [])
+    };
 </script>
-<script src="{{ asset('js/admin-estimates.js') }}"></script>
+<script src="{{ asset('js/admin-estimates.js') }}?v=2"></script>
 <script>
     document.querySelectorAll('.quotationRow').forEach(function (row) {
         row.addEventListener('click', function (event) {

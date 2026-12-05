@@ -8,6 +8,14 @@
     var acceptedDateFrom = document.querySelector('.acceptedDateFrom');
     var acceptedDateTo = document.querySelector('.acceptedDateTo');
     var acceptedRange = 'all';
+    var partyFilter = document.querySelector('.partyFilter');
+    var partyInput = partyFilter ? partyFilter.querySelector('.partyFilterInput') : null;
+    var partyList = partyFilter ? partyFilter.querySelector('.partyFilterList') : null;
+    var partyClear = partyFilter ? partyFilter.querySelector('.partyFilterClear') : null;
+    var partyEmpty = document.querySelector('.partyFilterEmpty');
+    var partyExact = false;
+    var partyActiveIndex = -1;
+    var partyNames = partyChoices();
 
     function headers() {
         return {
@@ -77,15 +85,54 @@
         return { from: '', to: '' };
     }
 
-    function applyAcceptedFilter() {
-        if (!acceptedFilterBar) {
-            return;
+    function partyChoices() {
+        var names = Array.isArray(cfg.parties) ? cfg.parties.slice() : [];
+        var seen = {};
+
+        names.forEach(function (name) {
+            seen[String(name).trim().toLowerCase()] = true;
+        });
+
+        document.querySelectorAll('.quotationRow').forEach(function (row) {
+            var name = (row.getAttribute('data-company') || '').trim();
+            var key = name.toLowerCase();
+            if (name && !seen[key]) {
+                seen[key] = true;
+                names.push(name);
+            }
+        });
+
+        names.sort(function (left, right) {
+            return left.localeCompare(right);
+        });
+
+        return names;
+    }
+
+    function partyQuery() {
+        return partyInput ? partyInput.value.trim().toLowerCase() : '';
+    }
+
+    function rowMatchesParty(row) {
+        var query = partyQuery();
+        if (!query) {
+            return true;
         }
 
-        var range = currentAcceptedRange();
-        var rows = document.querySelectorAll('.estimatesTable tbody tr');
+        var company = (row.getAttribute('data-company') || '').trim().toLowerCase();
+        if (partyExact) {
+            return company === query;
+        }
+
+        return company.indexOf(query) !== -1;
+    }
+
+    function applyQuotationFilters() {
+        var range = acceptedFilterBar ? currentAcceptedRange() : { from: '', to: '' };
+        var rows = document.querySelectorAll('.quotationRow');
         var visibleCount = 0;
         var total = 0;
+        var query = partyQuery();
 
         rows.forEach(function (row) {
             var date = row.getAttribute('data-event-date') || '';
@@ -99,8 +146,9 @@
                 inRange = false;
             }
 
-            row.hidden = !inRange;
-            if (inRange) {
+            var visible = inRange && rowMatchesParty(row);
+            row.hidden = !visible;
+            if (visible) {
                 visibleCount += 1;
                 total += parseFloat(row.getAttribute('data-grand-total')) || 0;
             }
@@ -111,13 +159,90 @@
         }
 
         if (acceptedFilterEmpty) {
-            acceptedFilterEmpty.hidden = visibleCount > 0 || rows.length === 0;
+            acceptedFilterEmpty.hidden = query !== '' || visibleCount > 0 || rows.length === 0;
         }
 
-        var wrap = document.querySelector('.estimatesTableWrap');
-        if (wrap) {
-            wrap.hidden = visibleCount === 0 && rows.length > 0;
+        if (partyEmpty) {
+            partyEmpty.hidden = query === '' || visibleCount > 0 || rows.length === 0;
         }
+
+        var wrap = document.querySelector('.estimatesTableWrap') || document.querySelector('.tableWrap');
+        if (wrap && rows.length) {
+            wrap.hidden = visibleCount === 0;
+        }
+
+        if (partyClear) {
+            partyClear.hidden = query === '';
+        }
+    }
+
+    function closePartyList() {
+        if (!partyList || !partyInput) {
+            return;
+        }
+
+        partyList.hidden = true;
+        partyList.innerHTML = '';
+        partyInput.setAttribute('aria-expanded', 'false');
+        partyActiveIndex = -1;
+    }
+
+    function renderPartyList() {
+        if (!partyList || !partyInput) {
+            return;
+        }
+
+        var query = partyQuery();
+        var matches = partyNames.filter(function (name) {
+            return query === '' || name.toLowerCase().indexOf(query) !== -1;
+        }).slice(0, 30);
+
+        partyList.innerHTML = '';
+        partyActiveIndex = -1;
+
+        if (!matches.length) {
+            closePartyList();
+            return;
+        }
+
+        matches.forEach(function (name) {
+            var button = document.createElement('button');
+            button.type = 'button';
+            button.className = 'partyFilterOption';
+            button.textContent = name;
+            button.addEventListener('mousedown', function (event) {
+                event.preventDefault();
+                chooseParty(name);
+            });
+            partyList.appendChild(button);
+        });
+
+        partyList.hidden = false;
+        partyInput.setAttribute('aria-expanded', 'true');
+    }
+
+    function chooseParty(name) {
+        if (!partyInput) {
+            return;
+        }
+
+        partyInput.value = name;
+        partyExact = true;
+        closePartyList();
+        applyQuotationFilters();
+    }
+
+    function movePartyOption(step) {
+        var options = partyList ? partyList.querySelectorAll('.partyFilterOption') : [];
+        if (!options.length) {
+            return;
+        }
+
+        partyActiveIndex = (partyActiveIndex + step + options.length) % options.length;
+        options.forEach(function (option, index) {
+            option.classList.toggle('is-active', index === partyActiveIndex);
+        });
+        options[partyActiveIndex].scrollIntoView({ block: 'nearest' });
     }
 
     if (acceptedFilterBar) {
@@ -139,18 +264,70 @@
                     acceptedCustomRange.hidden = range !== 'custom';
                 }
 
-                applyAcceptedFilter();
+                applyQuotationFilters();
             });
         });
 
         if (acceptedDateFrom) {
-            acceptedDateFrom.addEventListener('change', applyAcceptedFilter);
+            acceptedDateFrom.addEventListener('change', applyQuotationFilters);
         }
 
         if (acceptedDateTo) {
-            acceptedDateTo.addEventListener('change', applyAcceptedFilter);
+            acceptedDateTo.addEventListener('change', applyQuotationFilters);
         }
     }
+
+    if (partyInput) {
+        partyInput.addEventListener('focus', renderPartyList);
+        partyInput.addEventListener('input', function () {
+            partyExact = false;
+            renderPartyList();
+            applyQuotationFilters();
+        });
+        partyInput.addEventListener('keydown', function (event) {
+            if (event.key === 'ArrowDown') {
+                event.preventDefault();
+                if (partyList && partyList.hidden) {
+                    renderPartyList();
+                }
+                movePartyOption(1);
+            } else if (event.key === 'ArrowUp') {
+                event.preventDefault();
+                movePartyOption(-1);
+            } else if (event.key === 'Enter') {
+                var active = partyList ? partyList.querySelector('.partyFilterOption.is-active') : null;
+                if (active) {
+                    event.preventDefault();
+                    chooseParty(active.textContent);
+                }
+            } else if (event.key === 'Escape') {
+                closePartyList();
+            }
+        });
+        partyInput.addEventListener('blur', function () {
+            window.setTimeout(closePartyList, 150);
+        });
+    }
+
+    if (partyClear) {
+        partyClear.addEventListener('click', function () {
+            if (partyInput) {
+                partyInput.value = '';
+            }
+            partyExact = false;
+            closePartyList();
+            applyQuotationFilters();
+            if (partyInput) {
+                partyInput.focus();
+            }
+        });
+    }
+
+    document.addEventListener('click', function (event) {
+        if (partyFilter && !partyFilter.contains(event.target)) {
+            closePartyList();
+        }
+    });
 
     function updateTabCount(tab, delta) {
         var countEl = document.querySelector('.estimatesTabCount[data-tab-count="' + tab + '"]');
@@ -165,7 +342,7 @@
     function showTabEmptyMessage() {
         var table = document.querySelector('.estimatesTable');
         if (table && table.querySelector('tbody tr')) {
-            applyAcceptedFilter();
+            applyQuotationFilters();
             return;
         }
 
@@ -182,6 +359,16 @@
         if (acceptedFilterEmpty) {
             acceptedFilterEmpty.remove();
             acceptedFilterEmpty = null;
+        }
+
+        if (partyFilter) {
+            partyFilter.remove();
+            partyFilter = null;
+        }
+
+        if (partyEmpty) {
+            partyEmpty.remove();
+            partyEmpty = null;
         }
 
         if (document.querySelector('.estimatesTabEmptyMessage')) {
