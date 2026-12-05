@@ -6,15 +6,15 @@
     <title>Sign in</title>
     <link rel="preconnect" href="https://fonts.bunny.net">
     <link href="https://fonts.bunny.net/css?family=inter:400,500,600,700,800&display=swap" rel="stylesheet">
-    <link href="{{ asset('css/admin.css') }}?v=11" rel="stylesheet">
+    <link href="{{ asset('css/admin.css') }}?v=14" rel="stylesheet">
+    <link rel="icon" type="image/png" href="{{ asset('images/one8-logo.png') }}?v=1">
 </head>
 <body class="loginBody">
     @include('partials.version-banner')
     <div class="loginWrap">
         <main class="loginCard">
             <div class="loginBrand">
-                <span class="mark">W8</span>
-                <span>Woan Eight Event</span>
+                <img src="{{ asset('images/one8-event-logo.png') }}?v=1" alt="One8 Event">
             </div>
             <h1>Welcome back</h1>
             <p class="loginLead">Sign in with your organization account to continue to quotations</p>

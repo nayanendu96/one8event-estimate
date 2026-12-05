@@ -191,6 +191,236 @@
         return '<select class="categorySelect">' + options + '</select>';
     }
 
+    /* Searchable category picker. The native <select> stays in the DOM (hidden) so all
+       existing code that reads or sets select.value keeps working. */
+    function categoryLabel(select) {
+        var option = select.options[select.selectedIndex];
+
+        return option && option.value !== '' ? option.text : '';
+    }
+
+    function syncCategoryCombo(select) {
+        var combo = select && select._catCombo;
+
+        if (!combo) {
+            return;
+        }
+
+        combo.input.value = categoryLabel(select);
+        combo.input.readOnly = !!select.disabled;
+        combo.input.classList.toggle('is-disabled', !!select.disabled);
+    }
+
+    function enhanceCategorySelect(select) {
+        if (!select || select._catCombo || !select.parentNode) {
+            return;
+        }
+
+        var wrap = document.createElement('div');
+        var input = document.createElement('input');
+        var list = document.createElement('div');
+        var activeIndex = -1;
+        var shown = [];
+        var valueDescriptor = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value');
+
+        wrap.className = 'catCombo';
+        input.type = 'text';
+        input.className = 'catComboInput';
+        input.placeholder = 'Select Category';
+        input.autocomplete = 'off';
+        input.setAttribute('role', 'combobox');
+        input.setAttribute('aria-expanded', 'false');
+        list.className = 'catComboList no-print';
+        list.hidden = true;
+        list.setAttribute('role', 'listbox');
+
+        select.parentNode.insertBefore(wrap, select);
+        wrap.appendChild(input);
+        wrap.appendChild(list);
+        wrap.appendChild(select);
+
+        select._catCombo = { input: input };
+
+        Object.defineProperty(select, 'value', {
+            configurable: true,
+            get: function () {
+                return valueDescriptor.get.call(select);
+            },
+            set: function (next) {
+                valueDescriptor.set.call(select, next);
+                syncCategoryCombo(select);
+            }
+        });
+
+        function closeList() {
+            list.hidden = true;
+            input.setAttribute('aria-expanded', 'false');
+            activeIndex = -1;
+        }
+
+        function markActive() {
+            Array.prototype.forEach.call(list.children, function (node, index) {
+                node.classList.toggle('is-active', index === activeIndex);
+
+                if (index === activeIndex && node.scrollIntoView) {
+                    node.scrollIntoView({ block: 'nearest' });
+                }
+            });
+        }
+
+        function renderList(query) {
+            var needle = String(query || '').trim().toLowerCase();
+
+            shown = Array.prototype.filter.call(select.options, function (option) {
+                if (option.value === '') {
+                    return needle === '';
+                }
+
+                return needle === '' || option.text.toLowerCase().indexOf(needle) !== -1;
+            });
+
+            list.innerHTML = '';
+
+            if (!shown.length) {
+                var empty = document.createElement('div');
+
+                empty.className = 'catComboEmpty';
+                empty.textContent = 'No matching category';
+                list.appendChild(empty);
+                activeIndex = -1;
+            } else {
+                shown.forEach(function (option, index) {
+                    var node = document.createElement('div');
+
+                    node.className = 'catComboOption' + (option.value === '' ? ' is-none' : '');
+                    node.textContent = option.value === '' ? 'Select Category' : option.text;
+                    node.setAttribute('role', 'option');
+                    node.setAttribute('data-index', String(index));
+                    list.appendChild(node);
+                });
+
+                var current = Array.prototype.indexOf.call(shown, select.options[select.selectedIndex]);
+
+                activeIndex = needle === '' && current >= 0 ? current : 0;
+                markActive();
+            }
+
+            list.hidden = false;
+            input.setAttribute('aria-expanded', 'true');
+        }
+
+        function choose(option) {
+            if (!option) {
+                return;
+            }
+
+            select.value = option.value;
+            closeList();
+            select.dispatchEvent(new Event('change', { bubbles: true }));
+            input.blur();
+        }
+
+        input.addEventListener('focus', function () {
+            if (select.disabled) {
+                return;
+            }
+
+            input.select();
+            renderList('');
+        });
+
+        input.addEventListener('input', function () {
+            if (select.disabled) {
+                return;
+            }
+
+            renderList(input.value);
+        });
+
+        input.addEventListener('keydown', function (event) {
+            if (select.disabled) {
+                return;
+            }
+
+            if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+                event.preventDefault();
+
+                if (list.hidden) {
+                    renderList(input.value === categoryLabel(select) ? '' : input.value);
+                    return;
+                }
+
+                if (!shown.length) {
+                    return;
+                }
+
+                activeIndex = event.key === 'ArrowDown'
+                    ? Math.min(activeIndex + 1, shown.length - 1)
+                    : Math.max(activeIndex - 1, 0);
+                markActive();
+                return;
+            }
+
+            if (event.key === 'Enter') {
+                event.preventDefault();
+
+                if (!list.hidden && shown.length) {
+                    choose(shown[activeIndex >= 0 ? activeIndex : 0]);
+                }
+
+                return;
+            }
+
+            if (event.key === 'Escape') {
+                closeList();
+                syncCategoryCombo(select);
+                input.blur();
+            }
+        });
+
+        input.addEventListener('blur', function () {
+            window.setTimeout(function () {
+                closeList();
+                syncCategoryCombo(select);
+            }, 0);
+        });
+
+        list.addEventListener('mousedown', function (event) {
+            var node = event.target.closest('.catComboOption');
+
+            event.preventDefault();
+
+            if (node) {
+                choose(shown[parseInt(node.getAttribute('data-index'), 10)]);
+            }
+        });
+
+        syncCategoryCombo(select);
+    }
+
+    function enhanceCategorySelects(root) {
+        (root || document).querySelectorAll('.categorySelect').forEach(enhanceCategorySelect);
+    }
+
+    function addRowAfter(row, table) {
+        row.insertAdjacentHTML('afterend', buildItemRow());
+
+        var newRow = row.nextElementSibling;
+
+        if (!newRow) {
+            return;
+        }
+
+        newRow._rowId = generateRowId();
+        updateFooterTotals(table);
+
+        var nameField = newRow.querySelector('.itemNameInput');
+
+        if (nameField) {
+            nameField.focus();
+        }
+    }
+
     function resizeItemNameField(field) {
         if (!field || (!field.classList.contains('itemNameInput') && !field.classList.contains('itemDescriptionInput'))) {
             return;
@@ -3041,6 +3271,7 @@
 
         document.querySelectorAll('.categorySelect').forEach(function (select) {
             select.disabled = readOnly;
+            syncCategoryCombo(select);
         });
 
         document.querySelectorAll('.rateToggleBtn').forEach(function (button) {
@@ -3123,9 +3354,33 @@
 
         applyState(estimateData, table);
         resizeAllItemNameFields(table);
+        enhanceCategorySelects(table);
+
+        if (window.MutationObserver) {
+            new MutationObserver(function () {
+                enhanceCategorySelects(table);
+            }).observe(table, { childList: true, subtree: true });
+        }
+
         setLockedUI(isLocked);
         bindOrganisationPicker();
         bindProfitCalculator(table);
+
+        table.addEventListener('keydown', function (event) {
+            if (event.key !== 'Enter' || event.shiftKey || event.ctrlKey || event.altKey || event.metaKey || event.isComposing) {
+                return;
+            }
+
+            var field = event.target;
+
+            if (isReadOnly() || !field.matches || !field.matches('tr.item-row .txtfld') || field.readOnly) {
+                return;
+            }
+
+            event.preventDefault();
+            closeAllSuggestLists();
+            addRowAfter(field.closest('tr.item-row'), table);
+        });
 
         table.addEventListener('change', function (event) {
             if (isReadOnly()) {

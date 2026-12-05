@@ -7,7 +7,7 @@
 <meta name="HandheldFriendly" content="true">
 <meta name="viewport" content="width=device-width, initial-scale=0.666667, maximum-scale=0.666667, user-scalable=0">
 <meta name="viewport" content="width=device-width">
-<link href="css/style.css?v=11" rel="stylesheet" type="text/css" />
+<link href="css/style.css?v=13" rel="stylesheet" type="text/css" />
 <script>
     var estimateCategories = @json($categories);
     var estimateId = '';
@@ -48,7 +48,7 @@
         };
     })();
 </script>
-<script src="js/estimate.js?v=13" defer></script>
+<script src="js/estimate.js?v=14" defer></script>
 </head>
 <body class="vendor-requirement-page">
 <header>

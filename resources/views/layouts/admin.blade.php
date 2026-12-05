@@ -7,7 +7,8 @@
     <title>@yield('title', 'Quotations')</title>
     <link rel="preconnect" href="https://fonts.bunny.net">
     <link href="https://fonts.bunny.net/css?family=inter:400,500,600,700,800&display=swap" rel="stylesheet">
-    <link href="{{ asset('css/admin.css') }}?v=12" rel="stylesheet">
+    <link href="{{ asset('css/admin.css') }}?v=14" rel="stylesheet">
+    <link rel="icon" type="image/png" href="{{ asset('images/one8-logo.png') }}?v=1">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer">
     @stack('head')
 </head>
@@ -32,8 +33,7 @@
     <div class="app">
         <aside class="sidebar" id="sidebar" aria-label="Main menu">
             <a class="sideBrand" href="{{ route('home') }}">
-                <span class="mark">W8</span>
-                <span>Woan Eight Event</span>
+                <img src="{{ asset('images/one8-logo.png') }}?v=1" alt="One8 Event">
             </a>
             <nav class="sideNav">
                 @if ($canEstimateList || $canPlanning || $canEstimateCreate)

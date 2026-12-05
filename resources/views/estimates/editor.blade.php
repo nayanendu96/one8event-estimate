@@ -8,7 +8,7 @@
 @endif
 
 @push('head')
-<link href="css/style.css?v=12" rel="stylesheet" type="text/css" />
+<link href="css/style.css?v=13" rel="stylesheet" type="text/css" />
 <link href="css/print.css" rel="stylesheet" media="print" />
 <style media="print">
   .frmTable table {
@@ -63,7 +63,7 @@
         };
     })();
 </script>
-<script src="js/estimate.js?v=16" defer></script>
+<script src="js/estimate.js?v=17" defer></script>
 <script src="js/quotation-details.js?v=2" defer></script>
 <link href="css/quotation-shell.css?v=3" rel="stylesheet" type="text/css" />
 @endpush
