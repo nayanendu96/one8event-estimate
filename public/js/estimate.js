@@ -1295,6 +1295,7 @@
             estimateId = '';
             editToken = '';
             updateEstimateUrl('');
+            document.dispatchEvent(new CustomEvent('estimate:saved', { detail: { id: '', quotation_number: '' } }));
             return;
         }
 
@@ -1326,7 +1327,21 @@
         if (result.updated_at) {
             expectedUpdatedAt = result.updated_at;
         }
+
+        if (result.id) {
+            document.dispatchEvent(new CustomEvent('estimate:saved', {
+                detail: { id: result.id, quotation_number: result.quotation_number || '' }
+            }));
+        }
     }
+
+    document.addEventListener('estimate:updated-at', function (event) {
+        var value = event && event.detail ? event.detail.updated_at : '';
+
+        if (value) {
+            expectedUpdatedAt = value;
+        }
+    });
 
     function saveEstimate(table, isConflictRetry) {
         if (!saveEnabled || isRestoring || isReadOnly()) {
@@ -2806,6 +2821,11 @@
             }
 
             updateDocumentTitle();
+
+            // Lets the Details card follow the organisation (its contact people).
+            document.dispatchEvent(new CustomEvent('estimate:party-changed', {
+                detail: { id: party.id || '', name: party.name || '' }
+            }));
 
             var tableEl = document.querySelector('.frmTable table');
 

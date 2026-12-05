@@ -1,53 +1,38 @@
-@extends('layouts.admin')
+@extends('layouts.settings')
 
-@section('title', 'Item categories')
+@section('title', 'Settings - Item categories')
 
-@section('content')
-<div class="pageHead">
-    <h1>Item categories</h1>
-</div>
-
-<p class="lead">These names appear on quotation groups and vendor records.</p>
-
-@if (session('status'))
-    <p class="notice">{{ session('status') }}</p>
-@endif
-
-@if ($errors->any())
-    <p class="formError">{{ $errors->first() }}</p>
-@endif
-
-<div class="tableWrap">
-    <table class="data">
-        <thead>
-            <tr>
-                <th>Category</th>
-                <th></th>
-            </tr>
-        </thead>
-        <tbody>
-            <tr>
-                <td>
-                    <input form="category-form-new" type="text" name="name" value="{{ old('name') }}" placeholder="New category" maxlength="120" required>
-                </td>
-                <td>
-                    <form id="category-form-new" method="post" action="{{ route('categories.store') }}">
-                        @csrf
-                        <button type="submit" class="btn">Add</button>
-                    </form>
-                </td>
-            </tr>
-            @forelse ($categories as $category)
+@section('settings')
+<section class="card">
+    <div class="cardHead">
+        <h2>Item categories <span class="cardNote">{{ $categories->count() }} {{ \Illuminate\Support\Str::plural('category', $categories->count()) }}</span></h2>
+        <a class="btn" href="{{ route('categories.create') }}" data-panel="{{ route('categories.create') }}"><i class="fa-solid fa-plus"></i> Add category</a>
+    </div>
+    <div class="tableWrap">
+        <table class="data">
+            <thead>
                 <tr>
-                    <td>{{ $category->name }}</td>
-                    <td></td>
+                    <th>Category</th>
                 </tr>
-            @empty
-                <tr>
-                    <td colspan="2" class="empty">No categories yet.</td>
-                </tr>
-            @endforelse
-        </tbody>
-    </table>
-</div>
+            </thead>
+            <tbody>
+                @forelse ($categories as $category)
+                    <tr>
+                        <td>
+                            <div class="entity">
+                                <span class="avatarInit" style="--hue: {{ crc32(mb_strtolower($category->name)) % 360 }}"><i class="fa-solid fa-tag"></i></span>
+                                <div class="entityName">{{ $category->name }}</div>
+                            </div>
+                        </td>
+                    </tr>
+                @empty
+                    <tr>
+                        <td class="empty">No categories yet.</td>
+                    </tr>
+                @endforelse
+            </tbody>
+        </table>
+    </div>
+</section>
+<p class="infoStrip"><i class="fa-solid fa-circle-info"></i> These names appear on quotation groups and vendor records.</p>
 @endsection

@@ -62,11 +62,11 @@
                         <td>
                             <div class="actions">
                                 @if ($row['plan'])
-                                    <a class="btn" href="{{ route('planning.show', $row['plan']) }}">Open</a>
+                                    <a class="btn secondary small" href="{{ route('planning.show', $row['plan']) }}">Open</a>
                                 @else
                                     <form method="post" action="{{ route('planning.start', $row['id']) }}">
                                         @csrf
-                                        <button class="btn" type="submit">Planning</button>
+                                        <button class="btn small" type="submit">Start planning</button>
                                     </form>
                                 @endif
                             </div>
@@ -97,7 +97,7 @@
                         <td>{{ $row['company'] }}</td>
                         <td>{!! $row['event'] !== '' ? $row['event'] : '—' !!}</td>
                         <td>{{ $row['status'] }}</td>
-                        <td><a class="btn" href="{{ route('planning.show', $row['plan']) }}">Open</a></td>
+                        <td><a class="btn secondary small" href="{{ route('planning.show', $row['plan']) }}">Open</a></td>
                     </tr>
                 @endforeach
             </tbody>

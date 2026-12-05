@@ -169,13 +169,16 @@ class EstimatePageController extends Controller
         $estimateLocked = false;
         $estimateUpdatedAt = '';
         $quotationNumber = '';
+        $listPhone = '';
+        $workflowStatus = 'open';
+        $projectOwner = '';
         $isSpectator = false;
         $editTokenFromUrl = estimate_normalize_edit_token((string) $request->query('edit', ''));
         $forceView = (string) $request->query('view', '') === '1';
 
         if ($estimateId !== '') {
             $stmt = $conn->prepare(
-                'SELECT data, is_locked, updated_at, edit_token, edit_token_expires, quotation_number
+                'SELECT data, is_locked, updated_at, edit_token, edit_token_expires, quotation_number, list_phone, workflow_status
                  FROM estimates
                  WHERE id = ? AND is_deleted = 0'
             );
@@ -202,6 +205,9 @@ class EstimatePageController extends Controller
                 $estimateLocked = (int) $row['is_locked'] === 1;
                 $estimateUpdatedAt = estimate_normalize_updated_at($row['updated_at'] ?? '');
                 $quotationNumber = trim((string) ($row['quotation_number'] ?? ''));
+                $listPhone = trim((string) ($row['list_phone'] ?? ''));
+                $workflowStatus = estimate_workflow_status_normalize($row['workflow_status'] ?? 'open');
+                $projectOwner = estimate_extract_project_owner($row['data'] ?? '');
 
                 if ($asView || $forceView || $editTokenFromUrl === '') {
                     $isSpectator = true;
@@ -275,6 +281,11 @@ class EstimatePageController extends Controller
             'brandHtml' => estimate_company_brand_html(),
             'canEdit' => $user->allows('estimates.create') && !$estimateLocked,
             'quotationNumber' => $quotationNumber,
+            'listPhone' => $listPhone,
+            'workflowStatus' => $workflowStatus,
+            'projectOwner' => $projectOwner,
+            'canFields' => $user->allows('estimates.fields'),
+            'canStatus' => $user->allows('estimates.status'),
             'parties' => Party::query()
                 ->orderBy('business_name')
                 ->get(['id', 'business_name', 'current_address', 'gst_address'])

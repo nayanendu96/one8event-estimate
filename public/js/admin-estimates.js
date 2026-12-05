@@ -330,13 +330,10 @@
     });
 
     function updateTabCount(tab, delta) {
-        var countEl = document.querySelector('.estimatesTabCount[data-tab-count="' + tab + '"]');
-        if (!countEl) {
-            return;
-        }
-
-        var count = parseInt(countEl.textContent, 10) || 0;
-        countEl.textContent = Math.max(0, count + delta);
+        document.querySelectorAll('.estimatesTabCount[data-tab-count="' + tab + '"]').forEach(function (countEl) {
+            var count = parseInt(countEl.textContent, 10) || 0;
+            countEl.textContent = Math.max(0, count + delta);
+        });
     }
 
     function showTabEmptyMessage() {
@@ -409,54 +406,6 @@
         });
     }
 
-    function bindListFieldSave(input, saveRequest) {
-        var lastSaved = input.value;
-
-        function saveField() {
-            var id = input.getAttribute('data-id');
-            var value = input.value.trim();
-
-            if (value === lastSaved) {
-                return;
-            }
-
-            input.classList.remove('is-saved', 'is-error');
-            input.classList.add('is-saving');
-
-            saveRequest(id, value).then(function (response) {
-                return response.json().then(function (data) {
-                    if (!response.ok) {
-                        throw new Error(data.error || 'Save failed');
-                    }
-                    return data;
-                });
-            }).then(function () {
-                lastSaved = value;
-                input.value = value;
-                input.classList.remove('is-saving');
-                input.classList.add('is-saved');
-                window.setTimeout(function () {
-                    input.classList.remove('is-saved');
-                }, 1500);
-            }).catch(function () {
-                input.classList.remove('is-saving');
-                input.classList.add('is-error');
-                input.value = lastSaved;
-                window.setTimeout(function () {
-                    input.classList.remove('is-error');
-                }, 2000);
-            });
-        }
-
-        input.addEventListener('blur', saveField);
-        input.addEventListener('keydown', function (event) {
-            if (event.key === 'Enter') {
-                event.preventDefault();
-                input.blur();
-            }
-        });
-    }
-
     document.querySelectorAll('.estimateCopyUrlBtn').forEach(function (btn) {
         btn.addEventListener('click', function () {
             var url = btn.getAttribute('data-url');
@@ -471,32 +420,6 @@
                 }, 2000);
             }).catch(function () {
                 window.prompt('Copy this URL:', url);
-            });
-        });
-    });
-
-    document.querySelectorAll('.estimateListPhoneInput').forEach(function (input) {
-        bindListFieldSave(input, function (id, value) {
-            return fetch(cfg.phoneUrl, {
-                method: 'POST',
-                credentials: 'same-origin',
-                headers: headers(),
-                body: JSON.stringify({ id: id, phone: value })
-            });
-        });
-    });
-
-    document.querySelectorAll('.estimateListProjectOwnerInput').forEach(function (input) {
-        bindListFieldSave(input, function (id, value) {
-            return fetch(cfg.fieldsUrl, {
-                method: 'POST',
-                credentials: 'same-origin',
-                headers: headers(),
-                body: JSON.stringify({
-                    id: id,
-                    field: input.getAttribute('data-field'),
-                    value: value
-                })
             });
         });
     });
@@ -564,80 +487,6 @@
         });
     });
 
-    function closeRowMenus(except) {
-        document.querySelectorAll('.rowMenu.is-open').forEach(function (menu) {
-            if (menu === except) {
-                return;
-            }
 
-            menu.classList.remove('is-open');
-            var list = menu.querySelector('.rowMenuList');
-            var button = menu.querySelector('.rowMenuBtn');
-
-            if (list) {
-                list.hidden = true;
-            }
-
-            if (button) {
-                button.setAttribute('aria-expanded', 'false');
-            }
-        });
-    }
-
-    function placeRowMenu(menu) {
-        var button = menu.querySelector('.rowMenuBtn');
-        var list = menu.querySelector('.rowMenuList');
-
-        if (!button || !list) {
-            return;
-        }
-
-        var rect = button.getBoundingClientRect();
-        list.style.top = (rect.bottom + 4) + 'px';
-        list.style.right = Math.max(8, window.innerWidth - rect.right) + 'px';
-        list.style.left = 'auto';
-    }
-
-    document.addEventListener('click', function (event) {
-        var button = event.target.closest('.rowMenuBtn');
-
-        if (button) {
-            var menu = button.closest('.rowMenu');
-            var list = menu ? menu.querySelector('.rowMenuList') : null;
-
-            if (!menu || !list) {
-                return;
-            }
-
-            var willOpen = list.hidden;
-            closeRowMenus(willOpen ? menu : null);
-            list.hidden = !willOpen;
-            menu.classList.toggle('is-open', willOpen);
-            button.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
-
-            if (willOpen) {
-                placeRowMenu(menu);
-            }
-
-            return;
-        }
-
-        if (!event.target.closest('.rowMenuList')) {
-            closeRowMenus(null);
-        }
-    });
-
-    document.addEventListener('keydown', function (event) {
-        if (event.key === 'Escape') {
-            closeRowMenus(null);
-        }
-    });
-
-    window.addEventListener('scroll', function () {
-        closeRowMenus(null);
-    }, true);
-
-    window.addEventListener('resize', function () {
-        closeRowMenus(null);
-    });
+    /* row menus are handled in admin-ui.js */
 })();

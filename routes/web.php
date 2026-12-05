@@ -2,11 +2,13 @@
 
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\CategoryController;
+use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\EstimateApiController;
 use App\Http\Controllers\EstimatePageController;
 use App\Http\Controllers\ItemController;
 use App\Http\Controllers\PartyController;
 use App\Http\Controllers\PlanningController;
+use App\Http\Controllers\SettingsController;
 use App\Http\Controllers\UserController;
 use App\Http\Controllers\VendorController;
 use App\Http\Controllers\VendorMasterController;
@@ -18,7 +20,8 @@ Route::middleware('guest')->group(function () {
 });
 
 Route::middleware('auth')->group(function () {
-    Route::get('/', [EstimatePageController::class, 'home'])->name('home');
+    Route::get('/', [DashboardController::class, 'index'])->name('home');
+    Route::get('/settings', [SettingsController::class, 'index'])->name('settings.index');
     Route::post('/logout', [LoginController::class, 'destroy'])->name('logout');
 
     Route::get('/estimates', [EstimatePageController::class, 'adminIndex'])
@@ -64,9 +67,19 @@ Route::middleware('auth')->group(function () {
         ->middleware('access:estimates.create')
         ->name('parties.quick');
 
+    Route::middleware('access:estimates.fields')->group(function () {
+        Route::get('/api/parties/{party}/contacts', [PartyController::class, 'contacts'])
+            ->whereNumber('party')
+            ->name('api.parties.contacts');
+        Route::post('/api/parties/{party}/contacts', [PartyController::class, 'addContact'])
+            ->whereNumber('party')
+            ->name('api.parties.contacts.store');
+    });
+
     Route::middleware('access:parties.manage')->group(function () {
         Route::get('/parties', [PartyController::class, 'index'])->name('parties.index');
         Route::get('/parties/create', [PartyController::class, 'create'])->name('parties.create');
+        Route::get('/parties/{party}', [PartyController::class, 'show'])->whereNumber('party')->name('parties.show');
         Route::post('/parties', [PartyController::class, 'store'])->name('parties.store');
         Route::get('/parties/{party}/edit', [PartyController::class, 'edit'])->name('parties.edit');
         Route::patch('/parties/{party}', [PartyController::class, 'update'])->name('parties.update');
@@ -76,6 +89,7 @@ Route::middleware('auth')->group(function () {
     Route::middleware('access:vendors.manage')->group(function () {
         Route::get('/vendors', [VendorMasterController::class, 'index'])->name('vendors.index');
         Route::get('/vendors/create', [VendorMasterController::class, 'create'])->name('vendors.create');
+        Route::get('/vendors/{vendor}', [VendorMasterController::class, 'show'])->whereNumber('vendor')->name('vendors.show');
         Route::post('/vendors', [VendorMasterController::class, 'store'])->name('vendors.store');
         Route::get('/vendors/{vendor}/edit', [VendorMasterController::class, 'edit'])->name('vendors.edit');
         Route::patch('/vendors/{vendor}', [VendorMasterController::class, 'update'])->name('vendors.update');
@@ -83,9 +97,12 @@ Route::middleware('auth')->group(function () {
     });
 
     Route::get('/categories', [CategoryController::class, 'index'])->middleware('access:items.manage')->name('categories.index');
+    Route::get('/categories/create', [CategoryController::class, 'create'])->middleware('access:items.manage')->name('categories.create');
     Route::post('/categories', [CategoryController::class, 'store'])->middleware('access:items.manage')->name('categories.store');
 
     Route::get('/items', [ItemController::class, 'index'])->middleware('access:items.manage')->name('items.index');
+    Route::get('/items/create', [ItemController::class, 'create'])->middleware('access:items.manage')->name('items.create');
+    Route::get('/items/{id}/edit', [ItemController::class, 'edit'])->whereNumber('id')->middleware('access:items.manage')->name('items.edit');
     Route::post('/items', [ItemController::class, 'save'])->middleware('access:items.manage')->name('items.save');
     Route::post('/items/{id}/hide', [ItemController::class, 'hide'])->whereNumber('id')->middleware('access:items.manage')->name('items.hide');
     Route::post('/items/{id}/restore', [ItemController::class, 'restore'])->whereNumber('id')->middleware('access:items.manage')->name('items.restore');
