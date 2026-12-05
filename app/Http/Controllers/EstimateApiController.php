@@ -466,11 +466,13 @@ class EstimateApiController extends Controller
         $stmt->execute();
         $updated = $stmt->affected_rows > 0;
         $stmt->close();
+        $updatedAt = $this->currentUpdatedAt($conn, $id);
         $conn->close();
 
         return response()->json([
             'success' => true,
             'updated' => $updated,
+            'updated_at' => $updatedAt,
             'phone' => $phone,
         ]);
     }
@@ -569,11 +571,13 @@ class EstimateApiController extends Controller
         $stmt->execute();
         $updated = $stmt->affected_rows > 0;
         $stmt->close();
+        $updatedAt = $this->currentUpdatedAt($conn, $id);
         $conn->close();
 
         return response()->json([
             'success' => true,
             'updated' => $updated,
+            'updated_at' => $updatedAt,
             'field' => $field,
             'value' => $value,
         ]);
@@ -615,14 +619,33 @@ class EstimateApiController extends Controller
         $stmt->execute();
         $updated = $stmt->affected_rows > 0;
         $stmt->close();
+        $updatedAt = $this->currentUpdatedAt($conn, $id);
         $conn->close();
 
         return response()->json([
             'success' => true,
             'updated' => $updated,
+            'updated_at' => $updatedAt,
             'status' => $status,
             'label' => estimate_workflow_status_label($status),
         ]);
+    }
+
+    private function currentUpdatedAt($conn, string $id): string
+    {
+        $stmt = $conn->prepare('SELECT updated_at FROM estimates WHERE id = ? AND is_deleted = 0');
+
+        if (!$stmt) {
+            return '';
+        }
+
+        $stmt->bind_param('s', $id);
+        $stmt->execute();
+        $result = $stmt->get_result();
+        $row = $result ? $result->fetch_assoc() : null;
+        $stmt->close();
+
+        return $row ? estimate_normalize_updated_at($row['updated_at']) : '';
     }
 
     private function hidesRates(): bool

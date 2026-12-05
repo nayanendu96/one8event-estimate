@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\EstimateCategory;
 use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
 
 class CategoryController extends Controller
 {
@@ -12,6 +13,11 @@ class CategoryController extends Controller
         return view('categories.index', [
             'categories' => EstimateCategory::query()->orderBy('id')->get(['id', 'name']),
         ]);
+    }
+
+    public function create()
+    {
+        return view('categories.form');
     }
 
     public function store(Request $request)
@@ -27,9 +33,7 @@ class CategoryController extends Controller
         $alreadyExists = EstimateCategory::query()->where('name', $name)->exists();
 
         if ($alreadyExists) {
-            return back()
-                ->withInput()
-                ->withErrors(['name' => 'This category already exists.']);
+            throw ValidationException::withMessages(['name' => 'This category already exists.']);
         }
 
         EstimateCategory::query()->create(['name' => $name]);

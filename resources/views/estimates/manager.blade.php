@@ -4,9 +4,12 @@
 
 @section('content')
 <div class="pageHead">
-    <h1>Quotations</h1>
+    <div>
+        <h1>Quotations</h1>
+        <p class="pageSub">Newest first.</p>
+    </div>
     @if (auth()->user()->allows('estimates.create'))
-        <a class="btn" href="{{ url('/estimate') }}">New quotation</a>
+        <a class="btn" href="{{ url('/estimate') }}"><i class="fa-solid fa-plus"></i> New quotation</a>
     @endif
 </div>
 
@@ -18,10 +21,10 @@
         <table class="data">
             <thead>
                 <tr>
-                    <th>Quotation No</th>
-                    <th>Company</th>
-                    <th>Date</th>
-                    <th>Actions</th>
+                    <th>Quotation</th>
+                    <th>Organisation</th>
+                    <th>Created</th>
+                    <th><span class="srOnly">Actions</span></th>
                 </tr>
             </thead>
             <tbody>
@@ -34,9 +37,16 @@
                         $quotationNumber = trim((string) ($estimate['quotation_number'] ?? ''));
                     @endphp
                     <tr class="quotationRow" data-view="{{ $viewUrl }}" data-company="{{ $company }}">
-                        <td><a class="rowLink" href="{{ $viewUrl }}">{{ $quotationNumber !== '' ? $quotationNumber : '—' }}</a></td>
-                        <td>{{ $company !== '' ? $company : '—' }}</td>
-                        <td>{!! estimate_format_datetime($dateValue) !!}</td>
+                        <td><div class="cellMain"><a class="rowLink" href="{{ $viewUrl }}">{{ $quotationNumber !== '' ? $quotationNumber : '—' }}</a></div></td>
+                        <td>
+                            <div class="orgCell">
+                                @if ($company !== '')
+                                    @include('partials.avatar', ['name' => $company])
+                                @endif
+                                <div class="orgCellText"><div class="cellMain">{{ $company !== '' ? $company : '—' }}</div></div>
+                            </div>
+                        </td>
+                        <td class="eventCell">{!! estimate_format_datetime($dateValue) !!}</td>
                         <td class="actionsCell">
                             <div class="rowMenu">
                                 <button type="button" class="iconBtn rowMenuBtn" aria-label="Actions" aria-haspopup="true" aria-expanded="false">
@@ -73,7 +83,7 @@
         parties: @json($parties ?? [])
     };
 </script>
-<script src="{{ asset('js/admin-estimates.js') }}?v=2"></script>
+<script src="{{ asset('js/admin-estimates.js') }}?v=4"></script>
 <script>
     document.querySelectorAll('.quotationRow').forEach(function (row) {
         row.addEventListener('click', function (event) {

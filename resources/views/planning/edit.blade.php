@@ -207,7 +207,7 @@
             </table>
         </div>
         <div class="formActions">
-            <button type="button" class="btn" id="addManpower">Add person</button>
+            <button type="button" class="btn secondary" id="addManpower">Add person</button>
         </div>
     </div>
 
@@ -273,7 +273,7 @@
             </table>
         </div>
         <div class="formActions">
-            <button type="button" class="btn" id="addAdvance">Add advance</button>
+            <button type="button" class="btn secondary" id="addAdvance">Add advance</button>
         </div>
     </div>
 

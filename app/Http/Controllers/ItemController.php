@@ -35,6 +35,31 @@ class ItemController extends Controller
         ]);
     }
 
+    public function create(Request $request)
+    {
+        $this->ensureTable();
+
+        return view('items.form', [
+            'item' => new EstimateItem(),
+            'carry' => $this->carry($request),
+        ]);
+    }
+
+    public function edit(Request $request, int $id)
+    {
+        $this->ensureTable();
+
+        $item = EstimateItem::query()
+            ->where('id', $id)
+            ->where('is_hidden', 0)
+            ->firstOrFail();
+
+        return view('items.form', [
+            'item' => $item,
+            'carry' => $this->carry($request),
+        ]);
+    }
+
     public function save(Request $request)
     {
         EstimateBridge::actingAs(Auth::user());
@@ -50,9 +75,12 @@ class ItemController extends Controller
         $d2cRate = trim((string) $request->input('d2c_rate', ''));
         $b2vRate = trim((string) $request->input('b2v_rate', ''));
 
-        if ($itemName === '') {
-            abort(400, 'Item name is required');
-        }
+        $request->merge(['item_name' => $itemName]);
+        $request->validate([
+            'item_name' => ['required', 'string', 'max:255'],
+        ], [
+            'item_name.required' => 'Enter the item name.',
+        ]);
 
         $conn = EstimateBridge::connection();
 
@@ -64,7 +92,13 @@ class ItemController extends Controller
         $conn->close();
 
         if ($id > 0) {
-            $updated = EstimateItem::query()
+            $exists = EstimateItem::query()->where('id', $id)->where('is_hidden', 0)->exists();
+
+            if (!$exists) {
+                abort(404, 'Item not found');
+            }
+
+            EstimateItem::query()
                 ->where('id', $id)
                 ->where('is_hidden', 0)
                 ->update([
@@ -75,9 +109,6 @@ class ItemController extends Controller
                     'b2v_rate' => $b2vRate,
                 ]);
 
-            if (!$updated) {
-                abort(404, 'Item not found');
-            }
         } else {
             EstimateItem::query()->create([
                 'item_name' => $itemName,
@@ -138,6 +169,24 @@ class ItemController extends Controller
         }
 
         return $this->redirectToIndex($request);
+    }
+
+    private function ensureTable(): void
+    {
+        $conn = EstimateBridge::connection();
+
+        if ($conn) {
+            estimate_ensure_item_table($conn);
+            $conn->close();
+        }
+    }
+
+    private function carry(Request $request): array
+    {
+        return [
+            'show_hidden' => (string) $request->query('show_hidden', '') === '1' ? '1' : '',
+            'q' => trim((string) $request->query('q', '')),
+        ];
     }
 
     private function redirectToIndex(Request $request)

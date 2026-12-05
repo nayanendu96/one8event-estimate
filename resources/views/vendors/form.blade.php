@@ -1,18 +1,13 @@
-@extends('layouts.admin')
+@extends(request()->hasHeader('X-Panel') ? 'layouts.panel' : 'layouts.form')
 
 @section('title', $vendor->exists ? 'Edit vendor' : 'Add vendor')
+@section('panelTitle', $vendor->exists ? 'Edit vendor' : 'Add vendor')
+@section('panelSub', $vendor->exists ? $vendor->name : 'Supplier details, rate, GST and bank')
+@section('backUrl', route('vendors.index'))
+@section('backLabel', 'Vendors')
 
-@section('content')
-<div class="pageHead">
-    <h1>{{ $vendor->exists ? 'Edit vendor' : 'Add vendor' }}</h1>
-    <a class="btn" href="{{ route('vendors.index') }}">Back</a>
-</div>
-
-@if ($errors->any())
-    <p class="formError">Fix the highlighted fields.</p>
-@endif
-
-<form class="formCard" method="post" action="{{ $vendor->exists ? route('vendors.update', $vendor) : route('vendors.store') }}">
+@section('formBody')
+<form id="recordForm" class="formCard" method="post" action="{{ $vendor->exists ? route('vendors.update', $vendor) : route('vendors.store') }}">
     @csrf
     @if ($vendor->exists)
         @method('patch')
@@ -141,10 +136,22 @@
         </label>
     </div>
 
-    <div class="formActions">
-        <button class="btn" type="submit">Save vendor</button>
-    </div>
+    @if ($vendor->exists)
+        @include('partials.history', ['record' => $vendor, 'noun' => 'Vendor'])
+    @endif
 </form>
+@endsection
+
+@section('formFooter')
+    @if ($vendor->exists)
+        <button class="btn danger" type="submit" form="recordDeleteForm" data-confirm="Delete {{ $vendor->name }}?">Delete</button>
+    @endif
+    <span class="spacer"></span>
+    <a class="btn secondary" href="{{ route('vendors.index') }}" data-panel-close>Cancel</a>
+    <button class="btn" type="submit" form="recordForm">{{ $vendor->exists ? 'Save changes' : 'Add vendor' }}</button>
+    @if ($vendor->exists)
+        <form id="recordDeleteForm" method="post" action="{{ route('vendors.destroy', $vendor) }}">@csrf</form>
+    @endif
 @endsection
 
 @push('scripts')

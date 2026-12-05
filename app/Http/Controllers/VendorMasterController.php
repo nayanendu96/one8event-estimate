@@ -3,9 +3,15 @@
 namespace App\Http\Controllers;
 
 use App\Models\EstimateCategory;
+use App\Models\PlanningAdvance;
+use App\Models\PlanningLine;
 use App\Models\Vendor;
 use App\Support\GstStates;
+use Carbon\Carbon;
+use DateTimeImmutable;
+use DateTimeZone;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
@@ -18,9 +24,118 @@ class VendorMasterController extends Controller
             ->orderBy('name')
             ->get();
 
+        $usage = PlanningLine::query()
+            ->where('removed', false)
+            ->whereNotNull('vendor_id')
+            ->selectRaw('vendor_id, COUNT(DISTINCT planning_id) as jobs')
+            ->groupBy('vendor_id')
+            ->get()
+            ->keyBy('vendor_id');
+
         return view('vendors.index', [
             'vendors' => $vendors,
+            'usage' => $usage,
             'categories' => EstimateCategory::query()->orderBy('id')->get(['id', 'name']),
+        ]);
+    }
+
+    public function show(Vendor $vendor)
+    {
+        $vendor->load('category');
+
+        $user = Auth::user();
+        $canRates = $user->allows('estimates.rates');
+        $canPlanning = $user->allows('planning.manage');
+        $zone = new DateTimeZone('Asia/Kolkata');
+        $today = (new DateTimeImmutable('now', $zone))->format('Y-m-d');
+
+        $lines = PlanningLine::query()
+            ->where('vendor_id', $vendor->id)
+            ->where('removed', false)
+            ->with('planning')
+            ->get();
+
+        $advances = PlanningAdvance::query()
+            ->where('vendor_id', $vendor->id)
+            ->where('party_type', 'vendor')
+            ->with('planning')
+            ->orderByDesc('paid_on')
+            ->orderByDesc('id')
+            ->get();
+
+        $money = fn ($amount) => '₹'.number_format((float) $amount, 0, '.', ',');
+        $timeline = [];
+        $billed = 0.0;
+        $done = 0;
+        $upcoming = 0;
+        $lastUsed = null;
+
+        foreach ($lines->groupBy('planning_id') as $group) {
+            $plan = $group->first()->planning;
+
+            if (!$plan) {
+                continue;
+            }
+
+            $taxable = (float) $group->sum(fn ($line) => (float) $line->amount);
+            $gst = (float) $group->sum(fn ($line) => (float) $line->gst_amount);
+            $billed += $taxable + $gst;
+            $event = $plan->event_date;
+            $isPast = $event && $event->format('Y-m-d') < $today;
+            $isPast ? $done++ : $upcoming++;
+
+            if ($isPast && (!$lastUsed || $event->gt($lastUsed))) {
+                $lastUsed = $event;
+            }
+
+            $at = $event ?: $plan->created_at;
+            $items = $group->pluck('item_name')->filter()->unique()->values();
+
+            $timeline[] = [
+                'type' => 'job',
+                'at' => $at->timestamp,
+                'when' => $event ? $event->format('d M Y') : 'Date not set',
+                'title' => ($plan->company_name ?: 'Job').($isPast ? '' : ' (upcoming)'),
+                'meta' => $items->take(3)->implode(', ').($items->count() > 3 ? ' +'.($items->count() - 3).' more' : ''),
+                'amount' => $canRates ? $money($taxable + $gst) : null,
+                'tone' => $isPast ? 'success' : 'warning',
+                'icon' => 'fa-truck-fast',
+                'url' => $canPlanning ? route('planning.show', $plan) : null,
+            ];
+        }
+
+        $paid = 0.0;
+
+        foreach ($advances as $advance) {
+            $paid += (float) $advance->amount;
+            $date = $advance->paid_on ?: $advance->created_at;
+            $mode = strtoupper((string) $advance->mode);
+
+            $timeline[] = [
+                'type' => 'payment',
+                'at' => $date->timestamp,
+                'when' => $date->format('d M Y'),
+                'title' => 'Advance paid'.($advance->planning?->company_name ? ' for '.$advance->planning->company_name : ''),
+                'meta' => trim(($mode !== '' ? $mode : '').($advance->reference ? ' · Ref '.$advance->reference : '')) ?: 'Payment',
+                'amount' => $canRates ? $money($advance->amount) : null,
+                'tone' => 'dark',
+                'icon' => 'fa-indian-rupee-sign',
+                'url' => $advance->planning && $canPlanning ? route('planning.show', $advance->planning) : null,
+            ];
+        }
+
+        usort($timeline, fn ($a, $b) => $b['at'] <=> $a['at']);
+
+        return view('vendors.show', [
+            'vendor' => $vendor,
+            'timeline' => $timeline,
+            'canRates' => $canRates,
+            'jobsDone' => $done,
+            'jobsUpcoming' => $upcoming,
+            'billed' => round($billed, 2),
+            'paid' => round($paid, 2),
+            'balance' => round($billed - $paid, 2),
+            'lastUsed' => $lastUsed ? $lastUsed->format('d M Y') : null,
         ]);
     }
 
