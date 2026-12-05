@@ -51,6 +51,23 @@
             @error('credit_days') <span class="formError">{{ $message }}</span> @enderror
         </label>
     </div>
+    <div class="fieldGrid">
+        <label class="field">
+            <span>Rate price</span>
+            <input type="number" name="rate_price" value="{{ old('rate_price', $vendor->rate_price) }}" min="0" max="99999999.99" step="0.01" inputmode="decimal">
+            @error('rate_price') <span class="formError">{{ $message }}</span> @enderror
+        </label>
+        <label class="field">
+            <span>Charged as</span>
+            <select name="rate_unit">
+                <option value="">Select rate</option>
+                @foreach (\App\Models\Vendor::RATE_UNITS as $value => $label)
+                    <option value="{{ $value }}" @selected(old('rate_unit', $vendor->rate_unit) === $value)>{{ $label }}</option>
+                @endforeach
+            </select>
+            @error('rate_unit') <span class="formError">{{ $message }}</span> @enderror
+        </label>
+    </div>
     <label class="field">
         <span>Note</span>
         <textarea name="note" maxlength="2000" rows="4">{{ old('note', $vendor->note) }}</textarea>

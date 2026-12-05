@@ -89,6 +89,8 @@ class VendorMasterController extends Controller
             'category_id' => $this->blankToNull(trim((string) $request->input('category_id', ''))),
             'phone' => $this->blankToNull(trim((string) $request->input('phone', ''))),
             'credit_days' => $this->blankToNull(trim((string) $request->input('credit_days', ''))),
+            'rate_price' => $this->blankToNull(trim((string) $request->input('rate_price', ''))),
+            'rate_unit' => $this->blankToNull(trim((string) $request->input('rate_unit', ''))),
             'gstin' => $this->blankToNull(strtoupper(preg_replace('/\s+/', '', (string) $request->input('gstin', '')))),
             'state' => $this->blankToNull(trim((string) $request->input('state', ''))),
             'gst_address' => $this->blankToNull(trim((string) $request->input('gst_address', ''))),
@@ -108,6 +110,8 @@ class VendorMasterController extends Controller
             'category_id' => ['required', 'integer', Rule::exists('estimate_category', 'id')],
             'phone' => ['nullable', 'string', 'max:32'],
             'credit_days' => ['nullable', 'integer', 'min:0', 'max:365'],
+            'rate_price' => ['nullable', 'numeric', 'min:0', 'max:99999999.99'],
+            'rate_unit' => ['nullable', Rule::in(array_keys(Vendor::RATE_UNITS))],
             'gstin' => ['nullable', 'regex:/^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/'],
             'state' => ['nullable', Rule::in(GstStates::names())],
             'gst_address' => ['nullable', 'string', 'max:1000'],
@@ -129,7 +133,22 @@ class VendorMasterController extends Controller
             'credit_days.integer' => 'Enter credit days as a whole number.',
             'credit_days.min' => 'Credit days cannot be negative.',
             'credit_days.max' => 'Credit days cannot be more than 365.',
+            'rate_price.numeric' => 'Enter the rate price as a number.',
+            'rate_price.min' => 'Rate price cannot be negative.',
+            'rate_unit.in' => 'Choose how the rate is charged.',
         ]);
+
+        if ($validated['rate_price'] !== null && $validated['rate_unit'] === null) {
+            throw ValidationException::withMessages([
+                'rate_unit' => 'Choose how the rate is charged.',
+            ]);
+        }
+
+        if ($validated['rate_unit'] !== null && $validated['rate_price'] === null) {
+            throw ValidationException::withMessages([
+                'rate_price' => 'Enter the rate price.',
+            ]);
+        }
 
         if ($validated['contact_phone'] !== null && $validated['contact_name'] === null) {
             throw ValidationException::withMessages([
