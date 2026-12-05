@@ -89,7 +89,7 @@
         <label class="field">
             <span>Organization email (Google sign-in)</span>
             <input type="email" name="email" value="{{ old('email', $user->email) }}" autocomplete="off" placeholder="name@yourcompany.com">
-            <span>Optional if a username and password are set. They can sign in with Google using this email.</span>
+            <span>{{ \App\Support\GoogleLogin::enabled() ? 'Required. This person signs in with Google using this email.' : 'Optional if a username and password are set. They can sign in with Google using this email.' }}</span>
             @error('email') <span class="formError">{{ $message }}</span> @enderror
         </label>
         <label class="field">

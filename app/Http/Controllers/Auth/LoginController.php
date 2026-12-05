@@ -21,6 +21,12 @@ class LoginController extends Controller
 
     public function store(Request $request)
     {
+        if (\App\Support\GoogleLogin::enabled()) {
+            return redirect()
+                ->route('login')
+                ->withErrors(['google' => 'Sign in with your organization Google account.']);
+        }
+
         $credentials = $request->validate([
             'username' => ['required', 'string'],
             'password' => ['required', 'string'],
