@@ -6,7 +6,7 @@
 @section('bodyClass', $bodyClass)
 
 @push('head')
-<link href="{{ $appBase }}/css/style.css?v=11" rel="stylesheet" type="text/css" />
+<link href="{{ $appBase }}/css/style.css?v=13" rel="stylesheet" type="text/css" />
 <link href="{{ $appBase }}/css/print.css" rel="stylesheet" media="print" />
 <style media="print">
   .frmTable table {
@@ -81,7 +81,7 @@
         csrfToken: @json(csrf_token())
     };
 </script>
-<script src="{{ $appBase }}/js/estimate.js?v=16" defer></script>
+<script src="{{ $appBase }}/js/estimate.js?v=17" defer></script>
 <script src="{{ $appBase }}/js/quotation-details.js?v=2" defer></script>
 <link href="{{ $appBase }}/css/quotation-shell.css?v=3" rel="stylesheet" type="text/css" />
 @endpush

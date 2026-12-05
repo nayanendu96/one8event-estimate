@@ -867,6 +867,73 @@ tr.add-row-tr.is-drop-target td {
 .categorySelect option {
     color: #ff5400;
 }
+.catCombo {
+    position: relative;
+    flex: 1;
+    min-width: 0;
+}
+.catCombo > select.categorySelect {
+    display: none !important;
+}
+.catComboInput {
+    width: 100%;
+    box-sizing: border-box;
+    background: #544f4f;
+    border: 0;
+    padding: 2px 6px;
+    border-radius: 4px;
+    font: inherit;
+    font-size: 16px;
+    color: #ff5400;
+    outline: none;
+}
+.catComboInput::placeholder {
+    color: #ff5400;
+    opacity: 0.75;
+}
+.catComboInput:focus {
+    box-shadow: 0 0 0 2px #ff5400;
+}
+.catComboInput.is-disabled {
+    cursor: not-allowed;
+    opacity: 0.85;
+}
+.catComboList {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 100%;
+    z-index: 60;
+    max-height: 260px;
+    overflow-y: auto;
+    margin-top: 2px;
+    background: #fff;
+    border: 1px solid #ccc;
+    border-radius: 4px;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.25);
+}
+.catComboOption,
+.catComboEmpty {
+    padding: 6px 10px;
+    font-size: 14px;
+    color: #222;
+    cursor: pointer;
+}
+.catComboEmpty {
+    color: #888;
+    cursor: default;
+}
+.catComboOption.is-none {
+    color: #888;
+}
+.catComboOption.is-active,
+.catComboOption:hover {
+    background: #ff5400;
+    color: #fff;
+}
+@media print {
+    .catComboList { display: none !important; }
+}
 .frmTable tbody tr td {
   padding: 4px 5px;
 }

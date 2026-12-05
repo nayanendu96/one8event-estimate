@@ -125,17 +125,18 @@ h1, h2, h3 { color: var(--text); }
     letter-spacing: 0.01em;
 }
 
-.sideBrand .mark {
-    display: grid;
-    place-items: center;
-    width: 32px;
-    height: 32px;
-    border-radius: 9px;
-    background: linear-gradient(135deg, #6c78f0, #4350cf);
-    color: #fff;
-    font-size: 13px;
-    font-weight: 800;
-    letter-spacing: 0.02em;
+.sideBrand {
+    justify-content: center;
+    padding: 10px 14px;
+    border-radius: 12px;
+    background: #fff;
+}
+
+.sideBrand img {
+    display: block;
+    height: 44px;
+    width: auto;
+    max-width: 100%;
 }
 
 .sideNav { display: flex; flex-direction: column; gap: 2px; }
@@ -1535,18 +1536,8 @@ body.panelOpen { overflow: hidden; }
     box-shadow: var(--shadow-lg);
 }
 
-.loginCard .loginBrand { display: flex; align-items: center; gap: 10px; margin-bottom: 20px; font-weight: 700; }
-.loginCard .loginBrand .mark {
-    display: grid;
-    place-items: center;
-    width: 36px;
-    height: 36px;
-    border-radius: 10px;
-    background: linear-gradient(135deg, #6c78f0, #4350cf);
-    color: #fff;
-    font-size: 14px;
-    font-weight: 800;
-}
+.loginCard .loginBrand { display: flex; justify-content: center; margin-bottom: 22px; }
+.loginCard .loginBrand img { display: block; height: 52px; width: auto; max-width: 100%; }
 
 .loginCard h1 { margin: 0 0 4px; font-size: 22px; letter-spacing: -0.01em; }
 .loginLead { margin: 0 0 20px; color: var(--muted); }
