@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Auth\GoogleLoginController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\CategoryController;
 use App\Http\Controllers\DashboardController;
@@ -17,6 +18,8 @@ use Illuminate\Support\Facades\Route;
 Route::middleware('guest')->group(function () {
     Route::get('/login', [LoginController::class, 'show'])->name('login');
     Route::post('/login', [LoginController::class, 'store'])->name('login.store');
+    Route::get('/auth/google', [GoogleLoginController::class, 'redirect'])->name('auth.google');
+    Route::get('/auth/google/callback', [GoogleLoginController::class, 'callback'])->name('auth.google.callback');
 });
 
 Route::middleware('auth')->group(function () {
@@ -50,6 +53,8 @@ Route::middleware('auth')->group(function () {
         ->name('estimates.delete');
 
     Route::middleware('access:users.manage')->group(function () {
+        Route::get('/settings/sign-in', [SettingsController::class, 'login'])->name('settings.login');
+        Route::put('/settings/sign-in', [SettingsController::class, 'updateLogin'])->name('settings.login.update');
         Route::get('/access', [UserController::class, 'access'])->name('access.index');
         Route::put('/users/permissions', [UserController::class, 'updatePermissions'])->name('users.permissions');
         Route::get('/users', [UserController::class, 'index'])->name('users.index');

@@ -20,6 +20,8 @@ class User extends Authenticatable
         'is_active',
         'has_login',
         'username',
+        'email',
+        'google_id',
         'role',
         'password',
     ];

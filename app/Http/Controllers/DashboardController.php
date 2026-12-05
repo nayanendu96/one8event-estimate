@@ -106,7 +106,7 @@ class DashboardController extends Controller
 
         $tiles = [
             [
-                'label' => 'Open pipeline',
+                'label' => $canRates ? 'Open pipeline' : 'Open quotations',
                 'value' => $canRates ? $money($statuses['open']['value']) : (string) $statuses['open']['count'],
                 'sub' => $statuses['open']['count'].' open '.($statuses['open']['count'] === 1 ? 'quotation' : 'quotations'),
                 'dark' => true,
