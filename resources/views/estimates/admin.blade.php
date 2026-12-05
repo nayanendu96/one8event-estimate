@@ -35,6 +35,7 @@
     @if (empty($estimates))
         <p class="empty">No {{ strtolower(estimate_workflow_status_label($activeTab)) }} quotations.</p>
     @else
+        @include('estimates.partials.party-filter')
         @if ($activeTab === 'accepted')
             <div class="filterBar acceptedFilterBar" data-today="{{ $todayIst }}">
                 <div>
@@ -93,7 +94,7 @@
                             $shareUrl = $viewUrl;
                             $quotationNumber = trim((string) ($estimate['quotation_number'] ?? ''));
                         @endphp
-                        <tr class="quotationRow" data-view="{{ $viewUrl }}" data-workflow-status="{{ $workflowStatus }}" data-event-date="{{ $eventDateYmd }}" data-grand-total="{{ $grandTotal }}">
+                        <tr class="quotationRow" data-view="{{ $viewUrl }}" data-company="{{ $company }}" data-workflow-status="{{ $workflowStatus }}" data-event-date="{{ $eventDateYmd }}" data-grand-total="{{ $grandTotal }}">
                             <td><a class="rowLink" href="{{ $viewUrl }}">{{ $quotationNumber !== '' ? $quotationNumber : '—' }}</a></td>
                             <td>{{ $company !== '' ? $company : '—' }}</td>
                             <td>
@@ -194,10 +195,11 @@
         csrf: @json(csrf_token()),
         phoneUrl: @json(route('api.estimates.phone')),
         fieldsUrl: @json(route('api.estimates.fields')),
-        statusUrl: @json(route('api.estimates.status'))
+        statusUrl: @json(route('api.estimates.status')),
+        parties: @json($parties ?? [])
     };
 </script>
-<script src="{{ asset('js/admin-estimates.js') }}"></script>
+<script src="{{ asset('js/admin-estimates.js') }}?v=2"></script>
 <script>
     document.querySelectorAll('.quotationRow').forEach(function (row) {
         row.addEventListener('click', function (event) {
