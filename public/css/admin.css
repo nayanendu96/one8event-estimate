@@ -126,15 +126,12 @@ h1, h2, h3 { color: var(--text); }
 }
 
 .sideBrand {
-    justify-content: center;
-    padding: 10px 14px;
-    border-radius: 12px;
-    background: #fff;
+    padding: 2px 8px 0;
 }
 
 .sideBrand img {
     display: block;
-    height: 44px;
+    height: 56px;
     width: auto;
     max-width: 100%;
 }
