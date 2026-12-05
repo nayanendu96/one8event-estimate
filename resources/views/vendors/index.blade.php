@@ -42,6 +42,7 @@
                 <th>Category</th>
                 <th>Phone</th>
                 <th>Credit days</th>
+                <th>Rate price</th>
                 <th>Contact</th>
                 <th></th>
             </tr>
@@ -57,6 +58,7 @@
                         $vendor->contact_name,
                         $vendor->contact_phone,
                         $vendor->note,
+                        $vendor->rateLabel(),
                     ])));
                 @endphp
                 <tr class="vendorRow" data-search="{{ $searchText }}" data-category="{{ $vendor->category_id ?? '' }}">
@@ -65,6 +67,7 @@
                     <td>{{ $vendor->category->name ?? '—' }}</td>
                     <td>{{ $vendor->phone ?: '—' }}</td>
                     <td>{{ $vendor->credit_days === null ? '—' : $vendor->credit_days.' days' }}</td>
+                    <td>{{ $vendor->rateLabel() ?: '—' }}</td>
                     <td>
                         @if ($vendor->contact_name)
                             {{ $vendor->contact_name }}
@@ -87,7 +90,7 @@
                 </tr>
             @empty
                 <tr>
-                    <td colspan="7" class="empty">No vendors yet.</td>
+                    <td colspan="8" class="empty">No vendors yet.</td>
                 </tr>
             @endforelse
         </tbody>
