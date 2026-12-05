@@ -16,7 +16,7 @@ class LoginController extends Controller
             return redirect()->route('home');
         }
 
-        return view('auth.login');
+        return view('auth.login', ['googleEnabled' => \App\Support\GoogleLogin::enabled()]);
     }
 
     public function store(Request $request)
@@ -28,7 +28,7 @@ class LoginController extends Controller
 
         $user = User::query()->where('username', $credentials['username'])->first();
 
-        if (!$user || $user->has_login !== true || $user->is_active === false || !Apr1::check($credentials['password'], (string) $user->password)) {
+        if (!$user || $user->has_login !== true || $user->is_active === false || !$user->password || !Apr1::check($credentials['password'], (string) $user->password)) {
             return back()
                 ->withErrors(['username' => 'These credentials do not match our records.'])
                 ->onlyInput('username');

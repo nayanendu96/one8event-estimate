@@ -158,7 +158,14 @@ class UserController extends Controller
             $person->has_login = $data['has_login'];
 
             if ($data['has_login']) {
-                $person->username = $data['username'];
+                $person->username = $data['username'] ?? null;
+                $email = $data['email'] ?? null;
+
+                if ($email !== $person->email) {
+                    $person->google_id = null;
+                }
+
+                $person->email = $email;
                 $person->role = $data['role'];
 
                 if (!empty($data['password'])) {
@@ -166,6 +173,8 @@ class UserController extends Controller
                 }
             } else {
                 $person->username = null;
+                $person->email = null;
+                $person->google_id = null;
                 $person->role = null;
                 $person->password = null;
             }
@@ -197,6 +206,8 @@ class UserController extends Controller
             'aadhaar_number' => $this->blankToNull(preg_replace('/\s+/', '', (string) $request->input('aadhaar_number', ''))),
             'account_number' => $this->blankToNull(preg_replace('/\s+/', '', (string) $request->input('account_number', ''))),
             'ifsc' => $this->blankToNull(strtoupper(trim((string) $request->input('ifsc', '')))),
+            'email' => $this->blankToNull(strtolower(trim((string) $request->input('email', '')))),
+            'username' => $this->blankToNull(trim((string) $request->input('username', ''))),
         ]);
 
         $needsPassword = !$person->exists || !$person->has_login || !$person->password;
@@ -210,8 +221,9 @@ class UserController extends Controller
             'has_login' => ['nullable', 'boolean'],
             'is_driver' => ['nullable', 'boolean'],
             'is_labour' => ['nullable', 'boolean'],
-            'username' => ['exclude_unless:has_login,1', 'required', 'string', 'max:64', Rule::unique('users', 'username')->ignore($person->exists ? $person->id : null)],
-            'password' => ['exclude_unless:has_login,1', $needsPassword ? 'required' : 'nullable', 'string', 'min:4', 'max:255'],
+            'username' => ['exclude_unless:has_login,1', 'nullable', 'required_without:email', 'string', 'max:64', Rule::unique('users', 'username')->ignore($person->exists ? $person->id : null)],
+            'email' => ['exclude_unless:has_login,1', 'nullable', 'required_without:username', 'email:rfc', 'max:190', Rule::unique('users', 'email')->ignore($person->exists ? $person->id : null)],
+            'password' => ['exclude_unless:has_login,1', $needsPassword ? 'required_with:username' : 'nullable', 'nullable', 'string', 'min:4', 'max:255'],
             'role' => ['exclude_unless:has_login,1', 'required', Rule::in(array_keys(Access::roles()))],
             'licence_number' => ['exclude_unless:is_driver,1', 'required', 'string', 'max:32'],
             'licence_expiry' => ['exclude_unless:is_driver,1', 'required', 'date'],

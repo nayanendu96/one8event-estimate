@@ -69,7 +69,7 @@ return [
                     ],
                 ],
                 'fields' => [
-                    'label' => 'Edit list phone and owner fields',
+                    'label' => 'Choose the project owner and phone, and see them in the list',
                     'roles' => [
                         'admin' => true,
                         'manager' => false,

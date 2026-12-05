@@ -51,6 +51,9 @@
                                     @if ($user->username)
                                         <div class="entitySub">{{ $user->username }}</div>
                                     @endif
+                                    @if ($user->email)
+                                        <div class="entitySub">{{ $user->email }}</div>
+                                    @endif
                                 </div>
                             </div>
                         </td>
