@@ -56,6 +56,85 @@ class GoogleLogin
         return self::AUTH_URL.'?'.http_build_query($params);
     }
 
+    public static function sheetsTokenPath(): string
+    {
+        return storage_path('app/google-sheets-oauth.json');
+    }
+
+    public static function hasSheetsToken(): bool
+    {
+        return is_file(self::sheetsTokenPath());
+    }
+
+    public static function sheetsAuthUrl(string $state, string $redirectUri): string
+    {
+        $params = [
+            'client_id' => self::clientId(),
+            'redirect_uri' => $redirectUri,
+            'response_type' => 'code',
+            'scope' => 'https://www.googleapis.com/auth/spreadsheets.readonly',
+            'state' => $state,
+            'access_type' => 'offline',
+            'prompt' => 'consent',
+        ];
+
+        if ($domain = self::allowedDomain()) {
+            $params['hd'] = $domain;
+        }
+
+        return self::AUTH_URL.'?'.http_build_query($params);
+    }
+
+    public static function storeSheetsRefreshToken(string $code, string $redirectUri): void
+    {
+        $token = Http::asForm()->timeout(15)->post(self::TOKEN_URL, [
+            'code' => $code,
+            'client_id' => self::clientId(),
+            'client_secret' => self::clientSecret(),
+            'redirect_uri' => $redirectUri,
+            'grant_type' => 'authorization_code',
+        ]);
+
+        $refresh = $token->json('refresh_token');
+
+        if (!$token->ok() || !is_string($refresh) || $refresh === '') {
+            throw new \RuntimeException('Google did not return a Sheet access token. Try connecting again.');
+        }
+
+        $path = self::sheetsTokenPath();
+        $written = file_put_contents($path, json_encode(['refresh_token' => $refresh]));
+
+        if ($written === false) {
+            throw new \RuntimeException('Could not store the Google Sheet token.');
+        }
+    }
+
+    public static function sheetsAccessToken(): string
+    {
+        $path = self::sheetsTokenPath();
+        $stored = is_file($path) ? json_decode((string) file_get_contents($path), true) : null;
+        $refresh = is_array($stored) ? ($stored['refresh_token'] ?? null) : null;
+
+        if (!is_string($refresh) || $refresh === '') {
+            throw new \RuntimeException('Google Sheet is not connected. Open /auth/google/sheets while signed in to the account that owns the form.');
+        }
+
+        $token = Http::asForm()->timeout(15)->post(self::TOKEN_URL, [
+            'client_id' => self::clientId(),
+            'client_secret' => self::clientSecret(),
+            'refresh_token' => $refresh,
+            'grant_type' => 'refresh_token',
+        ]);
+
+        $access = $token->json('access_token');
+
+        if (!$token->ok() || !is_string($access) || $access === '') {
+            throw new \RuntimeException('Google Sheet access expired. Open /auth/google/sheets to connect again.');
+        }
+
+        return $access;
+    }
+
     /**
      * Exchange the authorization code and return the verified Google profile
      * (sub, email, name) or throw a RuntimeException with a user-safe message.

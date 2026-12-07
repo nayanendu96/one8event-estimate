@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\AppSetting;
 use App\Models\EstimateCategory;
 use App\Models\Vendor;
+use App\Support\GoogleLogin;
 use App\Support\GoogleServiceAccount;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
@@ -48,6 +49,10 @@ class GlobalVendorSheetSync
             return $this->rowsFromMatrix($this->fetchViaServiceAccount());
         }
 
+        if (GoogleLogin::hasSheetsToken()) {
+            return $this->rowsFromMatrix($this->fetchViaUserOAuth());
+        }
+
         $publishUrl = trim((string) AppSetting::read('vendors.sheet_csv_url', ''));
 
         if ($publishUrl !== '') {
@@ -62,6 +67,23 @@ class GlobalVendorSheetSync
         $token = GoogleServiceAccount::accessToken([
             'https://www.googleapis.com/auth/spreadsheets.readonly',
         ]);
+        $spreadsheetId = rawurlencode(GoogleServiceAccount::spreadsheetId());
+        $range = rawurlencode(GoogleServiceAccount::sheetTitle().'!A:J');
+        $url = "https://sheets.googleapis.com/v4/spreadsheets/{$spreadsheetId}/values/{$range}";
+        $response = Http::withToken($token)->get($url);
+
+        if (!$response->successful()) {
+            throw new RuntimeException('Sheets API failed: '.$response->body());
+        }
+
+        $values = $response->json('values');
+
+        return is_array($values) ? $values : [];
+    }
+
+    private function fetchViaUserOAuth(): array
+    {
+        $token = GoogleLogin::sheetsAccessToken();
         $spreadsheetId = rawurlencode(GoogleServiceAccount::spreadsheetId());
         $range = rawurlencode(GoogleServiceAccount::sheetTitle().'!A:J');
         $url = "https://sheets.googleapis.com/v4/spreadsheets/{$spreadsheetId}/values/{$range}";

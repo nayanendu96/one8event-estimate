@@ -19,8 +19,10 @@ Route::middleware('guest')->group(function () {
     Route::get('/login', [LoginController::class, 'show'])->name('login');
     Route::post('/login', [LoginController::class, 'store'])->name('login.store');
     Route::get('/auth/google', [GoogleLoginController::class, 'redirect'])->name('auth.google');
-    Route::get('/auth/google/callback', [GoogleLoginController::class, 'callback'])->name('auth.google.callback');
 });
+
+Route::get('/auth/google/sheets', [GoogleLoginController::class, 'sheets'])->name('auth.google.sheets');
+Route::get('/auth/google/callback', [GoogleLoginController::class, 'callback'])->name('auth.google.callback');
 
 Route::middleware('auth')->group(function () {
     Route::get('/', [DashboardController::class, 'index'])->name('home');
