@@ -39,6 +39,6 @@ class Planning extends Model
 
     public function advances(): HasMany
     {
-        return $this->hasMany(PlanningAdvance::class)->orderBy('paid_on')->orderBy('id');
+        return $this->hasMany(PlanningAdvance::class)->orderByDesc('paid_on')->orderByDesc('id');
     }
 }

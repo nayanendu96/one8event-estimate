@@ -213,6 +213,9 @@
 
     <div data-planning-panel="advances" hidden>
         <p class="lead">Record the advance being paid. It reduces the balance still payable. It does not change the job cost or the margin. Add another row when a vendor asks for a further advance.</p>
+        <div class="formActions">
+            <button type="button" class="btn secondary" id="addAdvance">Add advance</button>
+        </div>
         <div class="tableWrap">
             <table class="data">
                 <thead>
@@ -245,6 +248,7 @@
                                             <option value="{{ $vendor->id }}" @selected((string) ($row['vendor_id'] ?? '') === (string) $vendor->id)>{{ $vendor->name }}</option>
                                         @endforeach
                                     </select>
+                                    <div class="advanceRemain muted" hidden></div>
                                 </div>
                                 <div class="advanceUserWrap" @if ($party !== 'user') hidden @endif>
                                     <select class="advanceUser" name="advances[{{ $index }}][user_id]" @disabled($party !== 'user')>
@@ -255,7 +259,7 @@
                                     </select>
                                 </div>
                             </td>
-                            <td><input class="planningRate" type="number" name="advances[{{ $index }}][amount]" value="{{ $row['amount'] ?? '' }}" min="0" step="0.01" inputmode="decimal"></td>
+                            <td><input class="planningRate advanceAmount" type="number" name="advances[{{ $index }}][amount]" value="{{ $row['amount'] ?? '' }}" min="0" step="0.01" inputmode="decimal"></td>
                             <td><input type="date" name="advances[{{ $index }}][paid_on]" value="{{ $row['paid_on'] ?? '' }}"></td>
                             <td>
                                 <select name="advances[{{ $index }}][mode]">
@@ -271,9 +275,6 @@
                     @endforeach
                 </tbody>
             </table>
-        </div>
-        <div class="formActions">
-            <button type="button" class="btn secondary" id="addAdvance">Add advance</button>
         </div>
     </div>
 
@@ -449,6 +450,7 @@
                             <option value="{{ $vendor->id }}">{{ $vendor->name }}</option>
                         @endforeach
                     </select>
+                    <div class="advanceRemain muted" hidden></div>
                 </div>
                 <div class="advanceUserWrap" hidden>
                     <select class="advanceUser" data-name="user_id" disabled>
@@ -456,7 +458,7 @@
                     </select>
                 </div>
             </td>
-            <td><input class="planningRate" type="number" data-name="amount" min="0" step="0.01" inputmode="decimal"></td>
+            <td><input class="planningRate advanceAmount" type="number" data-name="amount" min="0" step="0.01" inputmode="decimal"></td>
             <td><input type="date" data-name="paid_on"></td>
             <td>
                 <select data-name="mode">
@@ -474,5 +476,5 @@
 @endsection
 
 @push('scripts')
-<script src="{{ asset('js/planning.js') }}"></script>
+<script src="{{ asset('js/planning.js') }}?v=2"></script>
 @endpush

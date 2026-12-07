@@ -71,12 +71,15 @@
             var option = vendor.options[vendor.selectedIndex];
             gst.value = vendor.value ? (option && option.dataset.gst ? option.dataset.gst : '0') : '0';
             recalcLine(row);
+            refreshAdvanceRemains();
         });
         rate.addEventListener('input', function () {
             recalcLine(row);
+            refreshAdvanceRemains();
         });
         gst.addEventListener('input', function () {
             recalcLine(row);
+            refreshAdvanceRemains();
         });
         recalcLine(row);
     }
@@ -176,8 +179,83 @@
         syncWage();
     }
 
+    function vendorGrossMap() {
+        var map = {};
+
+        form.querySelectorAll('.planningLine:not(.lineRemoved)').forEach(function (line) {
+            var vendor = line.querySelector('.lineVendor');
+            var gross = line.querySelector('.lineGross');
+
+            if (!vendor || !vendor.value || !gross) {
+                return;
+            }
+
+            map[vendor.value] = roundMoney((map[vendor.value] || 0) + parseAmount(gross.textContent));
+        });
+
+        return map;
+    }
+
+    function vendorAdvanceMap() {
+        var map = {};
+
+        form.querySelectorAll('#advanceBody .advanceRow').forEach(function (row) {
+            var party = row.querySelector('.advanceParty');
+            var vendor = row.querySelector('.advanceVendor');
+            var amount = row.querySelector('.advanceAmount');
+
+            if (!party || party.value === 'user' || !vendor || !vendor.value || !amount) {
+                return;
+            }
+
+            map[vendor.value] = roundMoney((map[vendor.value] || 0) + parseAmount(amount.value));
+        });
+
+        return map;
+    }
+
+    function remainingLabel(amount) {
+        var value = roundMoney(amount);
+
+        if (value < -0.004) {
+            return formatMoney(Math.abs(value)) + ' overpaid';
+        }
+
+        return formatMoney(value);
+    }
+
+    function refreshAdvanceRemains() {
+        var gross = vendorGrossMap();
+        var paid = vendorAdvanceMap();
+
+        form.querySelectorAll('#advanceBody .advanceRow').forEach(function (row) {
+            var hint = row.querySelector('.advanceRemain');
+            var party = row.querySelector('.advanceParty');
+            var vendor = row.querySelector('.advanceVendor');
+
+            if (!hint) {
+                return;
+            }
+
+            if (!party || party.value === 'user' || !vendor || !vendor.value) {
+                hint.hidden = true;
+                hint.textContent = '';
+                hint.classList.remove('is-overpaid');
+                return;
+            }
+
+            var due = roundMoney((gross[vendor.value] || 0) - (paid[vendor.value] || 0));
+
+            hint.hidden = false;
+            hint.textContent = (gross[vendor.value] == null ? 'No job amount assigned · ' : '') + 'Remaining ' + remainingLabel(due);
+            hint.classList.toggle('is-overpaid', due < -0.004);
+        });
+    }
+
     function bindAdvance(row) {
         var party = row.querySelector('.advanceParty');
+        var vendor = row.querySelector('.advanceVendor');
+        var amount = row.querySelector('.advanceAmount');
 
         function sync() {
             var isVendor = party.value !== 'user';
@@ -185,10 +263,21 @@
             row.querySelector('.advanceUserWrap').hidden = isVendor;
             row.querySelector('.advanceVendor').disabled = !isVendor;
             row.querySelector('.advanceUser').disabled = isVendor;
+            refreshAdvanceRemains();
         }
 
         party.addEventListener('change', sync);
+        vendor.addEventListener('change', refreshAdvanceRemains);
+        amount.addEventListener('input', refreshAdvanceRemains);
         sync();
+    }
+
+    function todayInputValue() {
+        var now = new Date();
+        var month = String(now.getMonth() + 1).padStart(2, '0');
+        var day = String(now.getDate()).padStart(2, '0');
+
+        return now.getFullYear() + '-' + month + '-' + day;
     }
 
     function nameFields(row, group, index) {
@@ -248,12 +337,21 @@
     });
 
     document.getElementById('addAdvance').addEventListener('click', function () {
+        var body = document.getElementById('advanceBody');
         var row = document.getElementById('advanceTemplate').content.firstElementChild.cloneNode(true);
+        var dateField = row.querySelector('[data-name="paid_on"]');
+
         nameFields(row, 'advances', advanceSeq);
         advanceSeq += 1;
-        document.getElementById('advanceBody').appendChild(row);
+
+        if (dateField && !dateField.value) {
+            dateField.value = todayInputValue();
+        }
+
+        body.insertBefore(row, body.firstChild);
         bindAdvance(row);
         refreshAdvancePeople();
+        refreshAdvanceRemains();
     });
 
     form.addEventListener('click', function (event) {
@@ -270,7 +368,9 @@
         }
 
         refreshAdvancePeople();
+        refreshAdvanceRemains();
     });
 
+    refreshAdvanceRemains();
     showTab(tabInput.value || 'items');
 })();
