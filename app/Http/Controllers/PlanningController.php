@@ -14,6 +14,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\Rule;
 
 class PlanningController extends Controller
 {
@@ -22,8 +23,16 @@ class PlanningController extends Controller
         EstimateBridge::boot();
     }
 
-    public function index()
+    public function index(Request $request)
     {
+        $filter = (string) $request->query('filter', 'all');
+
+        if (!in_array($filter, ['all', 'pending', 'balance_due'], true)) {
+            $filter = 'all';
+        }
+
+        $today = (new \DateTimeImmutable('now', new \DateTimeZone('Asia/Kolkata')))->format('Y-m-d');
+
         $estimates = Estimate::query()
             ->where('is_deleted', 0)
             ->where('workflow_status', 'accepted')
@@ -47,14 +56,29 @@ class PlanningController extends Controller
         $rows = [];
 
         foreach ($sorted as $estimate) {
+            $eventRaw = estimate_extract_event_date($estimate['data'] ?? '');
             $plan = $plans->get($estimate['id']);
             $rows[] = [
                 'id' => $estimate['id'],
                 'company' => $this->companyName($estimate),
-                'event' => estimate_format_event_date(estimate_extract_event_date($estimate['data'] ?? '')),
+                'event' => estimate_format_event_date($eventRaw),
+                'event_ymd' => estimate_parse_event_date_ymd($eventRaw),
                 'plan' => $plan,
                 'figures' => $plan ? PlanningSheet::listFigures($plan) : null,
             ];
+        }
+
+        if ($filter === 'pending') {
+            $rows = array_values(array_filter($rows, function (array $row) use ($today) {
+                $ymd = (string) ($row['event_ymd'] ?? '');
+                $planned = (bool) ($row['figures']['planned'] ?? false);
+
+                return $ymd !== '' && $ymd >= $today && !$planned;
+            }));
+        } elseif ($filter === 'balance_due') {
+            $rows = array_values(array_filter($rows, function (array $row) {
+                return ((float) ($row['figures']['balance'] ?? 0)) > 0.004;
+            }));
         }
 
         $keptPlans = Planning::query()
@@ -85,7 +109,8 @@ class PlanningController extends Controller
 
         return view('planning.index', [
             'rows' => $rows,
-            'kept' => $kept,
+            'kept' => $filter === 'all' ? $kept : [],
+            'filter' => $filter,
         ]);
     }
 
@@ -130,7 +155,7 @@ class PlanningController extends Controller
         return view('planning.edit', [
             'planning' => $planning,
             'groups' => $this->groups($planning),
-            'vendors' => Vendor::query()->orderBy('name')->get(),
+            'vendors' => Vendor::query()->where('is_global', false)->orderBy('name')->get(),
             'people' => $this->people($planning),
             'manpowerRows' => $this->manpowerRows($planning),
             'advanceRows' => $this->advanceRows($planning),
@@ -150,7 +175,7 @@ class PlanningController extends Controller
         $validator = Validator::make($request->all(), [
             'notes' => ['nullable', 'string', 'max:2000'],
             'lines' => ['nullable', 'array'],
-            'lines.*.vendor_id' => ['nullable', 'integer', 'exists:vendors,id'],
+            'lines.*.vendor_id' => ['nullable', 'integer', Rule::exists('vendors', 'id')->where(fn ($query) => $query->where('is_global', false))],
             'lines.*.agreed_rate' => ['nullable', 'numeric', 'min:0'],
             'lines.*.gst_rate' => ['nullable', 'numeric', 'min:0', 'max:100'],
             'manpower' => ['nullable', 'array'],
@@ -160,7 +185,7 @@ class PlanningController extends Controller
             'manpower.*.rate' => ['nullable', 'numeric', 'min:0'],
             'advances' => ['nullable', 'array'],
             'advances.*.party_type' => ['nullable', 'in:vendor,user'],
-            'advances.*.vendor_id' => ['nullable', 'integer', 'exists:vendors,id'],
+            'advances.*.vendor_id' => ['nullable', 'integer', Rule::exists('vendors', 'id')->where(fn ($query) => $query->where('is_global', false))],
             'advances.*.user_id' => ['nullable', 'integer', 'exists:users,id'],
             'advances.*.amount' => ['nullable', 'numeric', 'min:0'],
             'advances.*.paid_on' => ['nullable', 'date'],

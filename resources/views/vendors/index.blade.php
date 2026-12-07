@@ -3,10 +3,40 @@
 @section('title', 'Settings - Vendors')
 
 @section('settings')
+@php
+    $activeScope = $scope ?? 'all';
+@endphp
 <section class="card">
     <div class="cardHead">
         <h2>Vendors <span class="cardNote">Suppliers for the items in the item list</span></h2>
-        <a class="btn" href="{{ route('vendors.create') }}" data-panel="{{ route('vendors.create') }}"><i class="fa-solid fa-plus"></i> Add vendor</a>
+        <div class="pageActions">
+            <form method="post" action="{{ route('vendors.sync-sheet') }}">
+                @csrf
+                <button class="btn secondary" type="submit"><i class="fa-solid fa-cloud-arrow-down"></i> Sync from Google Sheet</button>
+            </form>
+            <a class="btn" href="{{ route('vendors.create') }}" data-panel="{{ route('vendors.create') }}"><i class="fa-solid fa-plus"></i> Add vendor</a>
+        </div>
+    </div>
+
+    @if (session('status'))
+        <p class="notice">{{ session('status') }}</p>
+    @endif
+    @if ($errors->any())
+        <p class="formError">{{ $errors->first() }}</p>
+    @endif
+
+    <div class="filterRow" style="margin-bottom:12px">
+        <div class="filterBar">
+            <div class="filterPills" role="group" aria-label="Vendor scope">
+                @foreach (['all' => 'All', 'local' => 'Local', 'global' => 'Global'] as $key => $label)
+                    @php $isActive = $activeScope === $key; @endphp
+                    <a class="acceptedFilterPill {{ $isActive ? 'is-active' : '' }}" href="{{ route('vendors.index', $key === 'all' ? [] : ['scope' => $key]) }}" @if ($isActive) aria-current="page" @endif>{{ $label }}</a>
+                @endforeach
+            </div>
+            @if ($sheetLastSync)
+                <div class="muted" style="font-size:12.5px">Last sheet sync: {{ $sheetLastSync }}</div>
+            @endif
+        </div>
     </div>
 
     <div class="dirToolbar" data-directory data-noun-one="vendor" data-noun-many="vendors">
@@ -54,6 +84,7 @@
                             $vendor->contact_phone,
                             $vendor->note,
                             $vendor->rateLabel(),
+                            $vendor->is_global ? 'global' : 'local',
                         ])));
                     @endphp
                     <tr class="dirRow" data-href="{{ route('vendors.show', $vendor) }}" data-search="{{ $searchText }}" data-segments="{{ $jobs > 0 ? 'used' : 'unused' }}" data-select="{{ $vendor->category_id ?? '' }}">
@@ -61,7 +92,12 @@
                             <a class="entity" href="{{ route('vendors.show', $vendor) }}">
                                 @include('partials.avatar', ['name' => $vendor->name])
                                 <div class="entityText">
-                                    <div class="entityName">{{ $vendor->name }}</div>
+                                    <div class="entityName">
+                                        {{ $vendor->name }}
+                                        @if ($vendor->is_global)
+                                            <span class="badge is-info">Global</span>
+                                        @endif
+                                    </div>
                                     <div class="entitySub">{{ $vendor->short_name }}@if ($vendor->phone) · {{ $vendor->phone }}@endif</div>
                                 </div>
                             </a>
@@ -104,7 +140,15 @@
                     </tr>
                 @empty
                     <tr>
-                        <td colspan="7" class="empty">No vendors yet.</td>
+                        <td colspan="7" class="empty">
+                            @if ($activeScope === 'global')
+                                No global vendors yet. Sync from the Google Form sheet.
+                            @elseif ($activeScope === 'local')
+                                No local vendors yet.
+                            @else
+                                No vendors yet.
+                            @endif
+                        </td>
                     </tr>
                 @endforelse
             </tbody>
@@ -112,7 +156,7 @@
     </div>
     <p class="dirEmpty" data-dir-empty hidden>No vendors match this search.</p>
 </section>
-<p class="infoStrip"><i class="fa-solid fa-circle-info"></i> Planned jobs counts the quotations where this vendor has been assigned to at least one item in planning.</p>
+<p class="infoStrip"><i class="fa-solid fa-circle-info"></i> Local vendors are used in planning. Global vendors come from the partnership Google Form and stay out of planning for later R&amp;D. Auto-sync runs every 15 minutes when the scheduler is active.</p>
 @endsection
 
 @push('scripts')

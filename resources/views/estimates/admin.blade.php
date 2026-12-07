@@ -52,14 +52,15 @@
             <div class="filterBar acceptedFilterBar" data-today="{{ $todayIst }}">
                 <div>
                     <div class="filterPills" role="group" aria-label="Accepted date range">
-                        <button type="button" class="acceptedFilterPill is-active" data-range="all" aria-pressed="true">All</button>
+                        <button type="button" class="acceptedFilterPill" data-range="all" aria-pressed="false">All</button>
+                        <button type="button" class="acceptedFilterPill" data-range="upcoming" aria-pressed="false">Next 30 days</button>
                         <button type="button" class="acceptedFilterPill" data-range="this_month" aria-pressed="false">This month</button>
                         <button type="button" class="acceptedFilterPill" data-range="previous_month" aria-pressed="false">Previous month</button>
                         <button type="button" class="acceptedFilterPill" data-range="custom" aria-pressed="false">Custom range</button>
                     </div>
                     <div class="customRange acceptedCustomRange" hidden>
-                        <label>From <input type="date" class="acceptedDateFrom" max="{{ $todayIst }}"></label>
-                        <label>To <input type="date" class="acceptedDateTo" max="{{ $todayIst }}"></label>
+                        <label>From <input type="date" class="acceptedDateFrom"></label>
+                        <label>To <input type="date" class="acceptedDateTo"></label>
                     </div>
                 </div>
                 @if ($canRates)
@@ -208,12 +209,13 @@
 <script>
     window.estimateListConfig = {
         tab: @json($activeTab),
+        range: @json(request('range', 'all')),
         csrf: @json(csrf_token()),
         statusUrl: @json(route('api.estimates.status')),
         parties: @json($parties ?? [])
     };
 </script>
-<script src="{{ asset('js/admin-estimates.js') }}?v=4"></script>
+<script src="{{ asset('js/admin-estimates.js') }}?v=5"></script>
 <script>
     document.querySelectorAll('.quotationRow').forEach(function (row) {
         row.addEventListener('click', function (event) {

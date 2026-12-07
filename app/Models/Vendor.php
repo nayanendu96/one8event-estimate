@@ -36,6 +36,8 @@ class Vendor extends Model
         'ifsc',
         'branch',
         'note',
+        'is_global',
+        'sheet_phone_key',
     ];
 
     protected function casts(): array
@@ -44,7 +46,23 @@ class Vendor extends Model
             'category_id' => 'integer',
             'credit_days' => 'integer',
             'rate_price' => 'decimal:2',
+            'is_global' => 'boolean',
         ];
+    }
+
+    public static function normalizePhoneKey(?string $phone): ?string
+    {
+        $digits = preg_replace('/\D+/', '', (string) $phone);
+
+        if ($digits === null || $digits === '') {
+            return null;
+        }
+
+        if (strlen($digits) > 10) {
+            $digits = substr($digits, -10);
+        }
+
+        return $digits;
     }
 
     public function rateLabel(): ?string

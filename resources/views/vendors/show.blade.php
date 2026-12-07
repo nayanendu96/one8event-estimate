@@ -21,6 +21,9 @@
             <h2>{{ $vendor->name }}</h2>
             <div class="profileSub">{{ $vendor->short_name }}</div>
             <div class="badgeRow">
+                @if ($vendor->is_global)
+                    <span class="badge is-info">Global</span>
+                @endif
                 @if ($vendor->category)
                     <span class="badge is-accent">{{ $vendor->category->name }}</span>
                 @endif

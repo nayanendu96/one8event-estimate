@@ -7,7 +7,7 @@
     var acceptedCustomRange = document.querySelector('.acceptedCustomRange');
     var acceptedDateFrom = document.querySelector('.acceptedDateFrom');
     var acceptedDateTo = document.querySelector('.acceptedDateTo');
-    var acceptedRange = 'all';
+    var acceptedRange = normalizeAcceptedRange(cfg.range || 'all');
     var partyFilter = document.querySelector('.partyFilter');
     var partyInput = partyFilter ? partyFilter.querySelector('.partyFilterInput') : null;
     var partyList = partyFilter ? partyFilter.querySelector('.partyFilterList') : null;
@@ -56,15 +56,43 @@
         return sign + digits.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
     }
 
-    function monthBounds(offset) {
+    function todayDate() {
         var todayAttr = acceptedFilterBar ? acceptedFilterBar.getAttribute('data-today') : '';
-        var today = parseYmd(todayAttr) || new Date();
+
+        return parseYmd(todayAttr) || new Date();
+    }
+
+    function normalizeAcceptedRange(value) {
+        var allowed = {
+            all: true,
+            upcoming: true,
+            this_month: true,
+            previous_month: true,
+            custom: true
+        };
+
+        return allowed[value] ? value : 'all';
+    }
+
+    function monthBounds(offset) {
+        var today = todayDate();
         var start = new Date(today.getFullYear(), today.getMonth() + offset, 1);
         var end = new Date(today.getFullYear(), today.getMonth() + offset + 1, 0);
         return { from: formatYmd(start), to: formatYmd(end) };
     }
 
+    function upcomingBounds() {
+        var today = todayDate();
+        var end = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 30);
+
+        return { from: formatYmd(today), to: formatYmd(end) };
+    }
+
     function currentAcceptedRange() {
+        if (acceptedRange === 'upcoming') {
+            return upcomingBounds();
+        }
+
         if (acceptedRange === 'this_month') {
             return monthBounds(0);
         }
@@ -83,6 +111,40 @@
         }
 
         return { from: '', to: '' };
+    }
+
+    function setAcceptedRange(range, options) {
+        var next = normalizeAcceptedRange(range);
+        var syncUrl = !(options && options.syncUrl === false);
+
+        acceptedRange = next;
+
+        if (acceptedFilterBar) {
+            acceptedFilterBar.querySelectorAll('.acceptedFilterPill').forEach(function (item) {
+                var isActive = item.getAttribute('data-range') === next;
+                item.classList.toggle('is-active', isActive);
+                item.setAttribute('aria-pressed', isActive ? 'true' : 'false');
+            });
+        }
+
+        if (acceptedCustomRange) {
+            acceptedCustomRange.hidden = next !== 'custom';
+        }
+
+        if (syncUrl && cfg.tab === 'accepted' && window.history && window.history.replaceState) {
+            var url = new URL(window.location.href);
+
+            if (next === 'all') {
+                url.searchParams.delete('range');
+            } else {
+                url.searchParams.set('range', next);
+            }
+
+            url.searchParams.set('tab', 'accepted');
+            window.history.replaceState({}, '', url.pathname + url.search);
+        }
+
+        applyQuotationFilters();
     }
 
     function partyChoices() {
@@ -253,18 +315,7 @@
                     return;
                 }
 
-                acceptedRange = range;
-                acceptedFilterBar.querySelectorAll('.acceptedFilterPill').forEach(function (item) {
-                    var isActive = item === button;
-                    item.classList.toggle('is-active', isActive);
-                    item.setAttribute('aria-pressed', isActive ? 'true' : 'false');
-                });
-
-                if (acceptedCustomRange) {
-                    acceptedCustomRange.hidden = range !== 'custom';
-                }
-
-                applyQuotationFilters();
+                setAcceptedRange(range);
             });
         });
 
@@ -275,6 +326,8 @@
         if (acceptedDateTo) {
             acceptedDateTo.addEventListener('change', applyQuotationFilters);
         }
+
+        setAcceptedRange(acceptedRange, { syncUrl: false });
     }
 
     if (partyInput) {

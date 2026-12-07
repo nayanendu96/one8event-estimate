@@ -98,9 +98,13 @@ class DashboardController extends Controller
         }
 
         $money = fn ($amount) => '₹'.number_format((float) $amount, 0, '.', ',');
-        $listUrl = fn (string $tab) => $user->isManager()
-            ? route('estimates.manager')
-            : route('estimates.index', ['tab' => $tab]);
+        $listUrl = function (string $tab, array $extra = []) use ($user) {
+            if ($user->isManager()) {
+                return route('estimates.manager');
+            }
+
+            return route('estimates.index', array_merge(['tab' => $tab], $extra));
+        };
 
         $sum = fn (array $set) => array_sum(array_column($set, 'total'));
 
@@ -116,13 +120,13 @@ class DashboardController extends Controller
                 'label' => 'Accepted this month',
                 'value' => $canRates ? $money($sum($monthEvents)) : (string) count($monthEvents),
                 'sub' => count($monthEvents).' '.(count($monthEvents) === 1 ? 'event' : 'events').' in '.$now->format('F'),
-                'url' => $listUrl('accepted'),
+                'url' => $listUrl('accepted', ['range' => 'this_month']),
             ],
             [
                 'label' => 'Upcoming events',
                 'value' => (string) count($upcoming30),
                 'sub' => 'accepted, next 30 days',
-                'url' => $listUrl('accepted'),
+                'url' => $listUrl('accepted', ['range' => 'upcoming']),
             ],
         ];
 
@@ -131,7 +135,7 @@ class DashboardController extends Controller
                 'label' => 'Planning pending',
                 'value' => (string) count($pendingPlans),
                 'sub' => 'upcoming events not fully planned',
-                'url' => route('planning.index'),
+                'url' => route('planning.index', ['filter' => 'pending']),
             ];
 
             if ($canRates) {
@@ -139,7 +143,7 @@ class DashboardController extends Controller
                     'label' => 'Vendor balance due',
                     'value' => $money($balanceDue),
                     'sub' => 'after advances',
-                    'url' => route('planning.index'),
+                    'url' => route('planning.index', ['filter' => 'balance_due']),
                 ];
             }
         }

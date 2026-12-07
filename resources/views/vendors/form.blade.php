@@ -2,7 +2,7 @@
 
 @section('title', $vendor->exists ? 'Edit vendor' : 'Add vendor')
 @section('panelTitle', $vendor->exists ? 'Edit vendor' : 'Add vendor')
-@section('panelSub', $vendor->exists ? $vendor->name : 'Supplier details, rate, GST and bank')
+@section('panelSub', $vendor->exists ? ($vendor->is_global ? $vendor->name.' · Global (from Google Form)' : $vendor->name) : 'Supplier details, rate, GST and bank')
 @section('backUrl', route('vendors.index'))
 @section('backLabel', 'Vendors')
 
@@ -11,6 +11,10 @@
     @csrf
     @if ($vendor->exists)
         @method('patch')
+    @endif
+
+    @if ($vendor->exists && $vendor->is_global)
+        <p class="infoStrip"><i class="fa-solid fa-circle-info"></i> This is a global vendor from the partnership form sheet. It is hidden from planning.</p>
     @endif
 
     <h2 class="sectionTitle">Vendor</h2>
