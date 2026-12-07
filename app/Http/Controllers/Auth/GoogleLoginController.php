@@ -23,6 +23,25 @@ class GoogleLoginController extends Controller
         return redirect()->away(GoogleLogin::authUrl($state));
     }
 
+    public function sheets(Request $request)
+    {
+        if (!app()->environment('local') && !Auth::check()) {
+            abort(403);
+        }
+
+        if (!GoogleLogin::enabled()) {
+            return $this->fail('Google sign-in is not turned on.');
+        }
+
+        $state = Str::random(40);
+        $redirectUri = $request->getSchemeAndHttpHost().$request->getBaseUrl().'/auth/google/callback';
+        $request->session()->put('google_oauth_state', $state);
+        $request->session()->put('google_oauth_purpose', 'sheets');
+        $request->session()->put('google_oauth_redirect', $redirectUri);
+
+        return redirect()->away(GoogleLogin::sheetsAuthUrl($state, $redirectUri));
+    }
+
     public function callback(Request $request)
     {
         if (!GoogleLogin::enabled()) {
@@ -37,6 +56,19 @@ class GoogleLoginController extends Controller
 
         if ($request->query('error') || !$request->query('code')) {
             return $this->fail('Google sign-in was cancelled.');
+        }
+
+        if ((string) $request->session()->pull('google_oauth_purpose', 'login') === 'sheets') {
+            try {
+                GoogleLogin::storeSheetsRefreshToken(
+                    (string) $request->query('code'),
+                    (string) $request->session()->pull('google_oauth_redirect', GoogleLogin::redirectUri())
+                );
+            } catch (\RuntimeException $e) {
+                return $this->fail($e->getMessage());
+            }
+
+            return redirect()->route('vendors.index', ['scope' => 'global']);
         }
 
         try {
