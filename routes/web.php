@@ -101,9 +101,14 @@ Route::middleware('auth')->group(function () {
         Route::post('/vendors/{vendor}/delete', [VendorMasterController::class, 'destroy'])->name('vendors.destroy');
     });
 
-    Route::get('/categories', [CategoryController::class, 'index'])->middleware('access:items.manage')->name('categories.index');
-    Route::get('/categories/create', [CategoryController::class, 'create'])->middleware('access:items.manage')->name('categories.create');
-    Route::post('/categories', [CategoryController::class, 'store'])->middleware('access:items.manage')->name('categories.store');
+    Route::middleware('access:items.manage')->group(function () {
+        Route::get('/categories', [CategoryController::class, 'index'])->name('categories.index');
+        Route::get('/categories/create', [CategoryController::class, 'create'])->name('categories.create');
+        Route::post('/categories', [CategoryController::class, 'store'])->name('categories.store');
+        Route::get('/categories/{category}/edit', [CategoryController::class, 'edit'])->whereNumber('category')->name('categories.edit');
+        Route::post('/categories/{category}', [CategoryController::class, 'update'])->whereNumber('category')->name('categories.update');
+        Route::post('/categories/{category}/delete', [CategoryController::class, 'destroy'])->whereNumber('category')->name('categories.destroy');
+    });
 
     Route::get('/items', [ItemController::class, 'index'])->middleware('access:items.manage')->name('items.index');
     Route::get('/items/create', [ItemController::class, 'create'])->middleware('access:items.manage')->name('items.create');

@@ -452,7 +452,19 @@ class PlanningController extends Controller
         if (old('_method') !== null) {
             $posted = old('advances', []);
 
-            return is_array($posted) ? array_values($posted) : [];
+            if (!is_array($posted)) {
+                return [];
+            }
+
+            $rows = array_values($posted);
+            usort($rows, function (array $a, array $b): int {
+                $left = (string) ($a['paid_on'] ?? '');
+                $right = (string) ($b['paid_on'] ?? '');
+
+                return $right <=> $left;
+            });
+
+            return $rows;
         }
 
         return $planning->advances->map(fn (PlanningAdvance $row) => [

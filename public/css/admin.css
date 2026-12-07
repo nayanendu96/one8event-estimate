@@ -1572,6 +1572,23 @@ body.panelOpen { overflow: hidden; }
 .advanceUser,
 .categoryBar select { min-width: 160px; }
 
+.advanceVendorWrap {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 160px;
+}
+
+.advanceRemain {
+    font-size: 12px;
+    line-height: 1.3;
+    white-space: nowrap;
+}
+
+[data-planning-panel="advances"] > .formActions {
+    margin: 0 0 12px;
+}
+
 .lineRemoved td,
 .lineRemoved { color: var(--faint); background: #fafbfd; }
 
