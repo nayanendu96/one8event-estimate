@@ -94,6 +94,7 @@ Route::middleware('auth')->group(function () {
     Route::middleware('access:vendors.manage')->group(function () {
         Route::get('/vendors', [VendorMasterController::class, 'index'])->name('vendors.index');
         Route::get('/vendors/create', [VendorMasterController::class, 'create'])->name('vendors.create');
+        Route::post('/vendors/sync-sheet', [VendorMasterController::class, 'syncSheet'])->name('vendors.sync-sheet');
         Route::get('/vendors/{vendor}', [VendorMasterController::class, 'show'])->whereNumber('vendor')->name('vendors.show');
         Route::post('/vendors', [VendorMasterController::class, 'store'])->name('vendors.store');
         Route::get('/vendors/{vendor}/edit', [VendorMasterController::class, 'edit'])->name('vendors.edit');

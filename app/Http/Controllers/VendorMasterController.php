@@ -2,10 +2,12 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\AppSetting;
 use App\Models\EstimateCategory;
 use App\Models\PlanningAdvance;
 use App\Models\PlanningLine;
 use App\Models\Vendor;
+use App\Services\GlobalVendorSheetSync;
 use App\Support\GstStates;
 use Carbon\Carbon;
 use DateTimeImmutable;
@@ -14,13 +16,22 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
+use Throwable;
 
 class VendorMasterController extends Controller
 {
-    public function index()
+    public function index(Request $request)
     {
+        $scope = (string) $request->query('scope', 'all');
+
+        if (!in_array($scope, ['all', 'local', 'global'], true)) {
+            $scope = 'all';
+        }
+
         $vendors = Vendor::query()
             ->with('category')
+            ->when($scope === 'local', fn ($query) => $query->where('is_global', false))
+            ->when($scope === 'global', fn ($query) => $query->where('is_global', true))
             ->orderBy('name')
             ->get();
 
@@ -36,7 +47,25 @@ class VendorMasterController extends Controller
             'vendors' => $vendors,
             'usage' => $usage,
             'categories' => EstimateCategory::query()->orderBy('id')->get(['id', 'name']),
+            'scope' => $scope,
+            'sheetLastSync' => AppSetting::read('vendors.sheet_last_sync'),
+            'sheetLastError' => AppSetting::read('vendors.sheet_last_error'),
         ]);
+    }
+
+    public function syncSheet(GlobalVendorSheetSync $sync)
+    {
+        try {
+            $result = $sync->sync();
+
+            return redirect()
+                ->route('vendors.index', ['scope' => 'global'])
+                ->with('status', 'Google Sheet sync finished. '.$result['status']);
+        } catch (Throwable $e) {
+            return redirect()
+                ->route('vendors.index', ['scope' => 'global'])
+                ->withErrors(['sheet' => $e->getMessage()]);
+        }
     }
 
     public function show(Vendor $vendor)

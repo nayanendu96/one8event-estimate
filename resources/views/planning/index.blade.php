@@ -15,6 +15,14 @@
         return $money($amount);
     };
 @endphp
+@php
+    $activeFilter = $filter ?? 'all';
+    $filterLabels = [
+        'all' => 'All accepted',
+        'pending' => 'Planning pending',
+        'balance_due' => 'Vendor balance due',
+    ];
+@endphp
 <div class="pageHead">
     <h1>Planning</h1>
 </div>
@@ -24,8 +32,27 @@
     <p class="formError">{{ $errors->first() }}</p>
 @endif
 
+<div class="filterRow">
+    <div class="filterBar">
+        <div class="filterPills" role="group" aria-label="Planning filters">
+            @foreach ($filterLabels as $key => $label)
+                @php $isActive = $activeFilter === $key; @endphp
+                <a class="acceptedFilterPill {{ $isActive ? 'is-active' : '' }}" href="{{ route('planning.index', $key === 'all' ? [] : ['filter' => $key]) }}" @if ($isActive) aria-current="page" @endif>{{ $label }}</a>
+            @endforeach
+        </div>
+    </div>
+</div>
+
 @if ($rows === [])
-    <p class="empty">No accepted quotations.</p>
+    <p class="empty">
+        @if ($activeFilter === 'pending')
+            No upcoming events waiting on planning.
+        @elseif ($activeFilter === 'balance_due')
+            No vendor balances due.
+        @else
+            No accepted quotations.
+        @endif
+    </p>
 @else
     <div class="tableWrap">
         <table class="data">

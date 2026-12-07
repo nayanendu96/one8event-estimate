@@ -81,9 +81,7 @@
         <section class="card">
             <div class="cardHead">
                 <h2>Upcoming events</h2>
-                @if ($canPlanning)
-                    <a href="{{ route('planning.index') }}">Planning</a>
-                @endif
+                <a href="{{ auth()->user()->isManager() ? route('estimates.manager') : route('estimates.index', ['tab' => 'accepted', 'range' => 'upcoming']) }}">View all</a>
             </div>
             @forelse ($upcoming as $event)
                 <a class="listRow" href="{{ $event['url'] }}">
