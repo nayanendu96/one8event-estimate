@@ -112,7 +112,7 @@ class GoogleLoginController extends Controller
             $user->save();
         }
 
-        Auth::login($user);
+        Auth::login($user, true);
         $request->session()->regenerate();
 
         return redirect()->intended(route('home'));
