@@ -1701,6 +1701,8 @@ tr[hidden] { display: none; }
     height: 28px;
     color: var(--muted);
     cursor: grab;
+    touch-action: none;
+    user-select: none;
 }
 .dragHandle:active { cursor: grabbing; }
 tr.is-dragging { opacity: 0.45; }
