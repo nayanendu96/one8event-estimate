@@ -21,7 +21,7 @@
                 @forelse ($categories as $category)
                     <tr data-id="{{ $category->id }}">
                         <td class="dragCell">
-                            <span class="dragHandle" title="Drag to reorder" aria-label="Drag to reorder"><i class="fa-solid fa-grip-vertical"></i></span>
+                            <span class="dragHandle" draggable="true" title="Drag to reorder" aria-label="Drag to reorder"><i class="fa-solid fa-grip-vertical"></i></span>
                         </td>
                         <td>
                             <div class="entity" data-panel="{{ route('categories.edit', $category) }}">
@@ -66,58 +66,24 @@
         }
 
         var dragging = null;
+        var moved = false;
         var token = document.querySelector('meta[name="csrf-token"]');
 
-        body.querySelectorAll('tr[data-id]').forEach(function (row) {
-            row.setAttribute('draggable', 'true');
-        });
+        function rowFromPoint(x, y) {
+            var nodes = document.elementsFromPoint ? document.elementsFromPoint(x, y) : [document.elementFromPoint(x, y)];
 
-        body.addEventListener('dragstart', function (event) {
-            if (!event.target.closest('.dragHandle')) {
-                event.preventDefault();
-                return;
+            for (var i = 0; i < nodes.length; i++) {
+                var row = nodes[i] && nodes[i].closest ? nodes[i].closest('#categoryOrder tr[data-id]') : null;
+
+                if (row && row !== dragging) {
+                    return row;
+                }
             }
 
-            dragging = event.target.closest('tr');
+            return null;
+        }
 
-            if (!dragging) {
-                return;
-            }
-
-            dragging.classList.add('is-dragging');
-            event.dataTransfer.effectAllowed = 'move';
-            event.dataTransfer.setData('text/plain', dragging.getAttribute('data-id') || '');
-        });
-
-        body.addEventListener('dragover', function (event) {
-            if (!dragging) {
-                return;
-            }
-
-            var row = event.target.closest('tr[data-id]');
-
-            if (!row || row === dragging) {
-                return;
-            }
-
-            event.preventDefault();
-            var rect = row.getBoundingClientRect();
-            var after = event.clientY > rect.top + rect.height / 2;
-            body.insertBefore(dragging, after ? row.nextSibling : row);
-        });
-
-        body.addEventListener('drop', function (event) {
-            event.preventDefault();
-        });
-
-        body.addEventListener('dragend', function () {
-            if (!dragging) {
-                return;
-            }
-
-            dragging.classList.remove('is-dragging');
-            dragging = null;
-
+        function saveOrder() {
             var ids = Array.prototype.map.call(body.querySelectorAll('tr[data-id]'), function (row) {
                 return row.getAttribute('data-id');
             });
@@ -131,7 +97,59 @@
                 },
                 body: JSON.stringify({ order: ids })
             });
+        }
+
+        body.addEventListener('pointerdown', function (event) {
+            var handle = event.target.closest('.dragHandle');
+
+            if (!handle || event.button !== 0) {
+                return;
+            }
+
+            dragging = handle.closest('tr');
+
+            if (!dragging) {
+                return;
+            }
+
+            moved = false;
+            dragging.classList.add('is-dragging');
+            handle.setPointerCapture(event.pointerId);
+            event.preventDefault();
         });
+
+        body.addEventListener('pointermove', function (event) {
+            if (!dragging) {
+                return;
+            }
+
+            var row = rowFromPoint(event.clientX, event.clientY);
+
+            if (!row || row === dragging) {
+                return;
+            }
+
+            var rect = row.getBoundingClientRect();
+            var after = event.clientY > rect.top + rect.height / 2;
+            body.insertBefore(dragging, after ? row.nextSibling : row);
+            moved = true;
+        });
+
+        function finishDrag() {
+            if (!dragging) {
+                return;
+            }
+
+            dragging.classList.remove('is-dragging');
+            dragging = null;
+
+            if (moved) {
+                saveOrder();
+            }
+        }
+
+        body.addEventListener('pointerup', finishDrag);
+        body.addEventListener('pointercancel', finishDrag);
     })();
 </script>
 @endpush
