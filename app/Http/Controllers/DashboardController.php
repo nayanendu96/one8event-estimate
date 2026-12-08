@@ -91,12 +91,6 @@ class DashboardController extends Controller
 
         $pendingPlans = array_filter($upcoming, fn ($row) => !$isPlanned($row));
 
-        $balanceDue = 0.0;
-
-        foreach ($figures as $figure) {
-            $balanceDue += max(0.0, (float) $figure['balance']);
-        }
-
         $money = fn ($amount) => '₹'.number_format((float) $amount, 0, '.', ',');
         $listUrl = function (string $tab, array $extra = []) use ($user) {
             if ($user->isManager()) {
@@ -134,18 +128,9 @@ class DashboardController extends Controller
             $tiles[] = [
                 'label' => 'Planning pending',
                 'value' => (string) count($pendingPlans),
-                'sub' => 'upcoming events not fully planned',
+                'sub' => 'upcoming events missing a vendor',
                 'url' => route('planning.index', ['filter' => 'pending']),
             ];
-
-            if ($canRates) {
-                $tiles[] = [
-                    'label' => 'Vendor balance due',
-                    'value' => $money($balanceDue),
-                    'sub' => 'after advances',
-                    'url' => route('planning.index', ['filter' => 'balance_due']),
-                ];
-            }
         }
 
         $barMax = 0.0;
@@ -218,19 +203,9 @@ class DashboardController extends Controller
                     $attention[] = [
                         'tone' => 'danger',
                         'title' => $row['company'],
-                        'text' => 'Event on '.(new DateTimeImmutable($row['event'], $zone))->format('d M').' and planning is not complete',
+                        'text' => 'Event on '.(new DateTimeImmutable($row['event'], $zone))->format('d M').' and an item still has no vendor',
                         'url' => isset($plans[$row['id']]) ? route('planning.show', $plans[$row['id']]) : route('planning.index'),
                         'rank' => 1,
-                    ];
-                }
-
-                if ($canRates && $row['event'] !== '' && $row['event'] < $today && ($figures[$row['id']]['balance'] ?? 0) > 0.004) {
-                    $attention[] = [
-                        'tone' => 'warning',
-                        'title' => $row['company'],
-                        'text' => $money($figures[$row['id']]['balance']).' still payable to vendors',
-                        'url' => route('planning.show', $plans[$row['id']]),
-                        'rank' => 3,
                     ];
                 }
             }

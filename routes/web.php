@@ -23,6 +23,7 @@ Route::middleware('guest')->group(function () {
 
 Route::get('/auth/google/sheets', [GoogleLoginController::class, 'sheets'])->name('auth.google.sheets');
 Route::get('/auth/google/callback', [GoogleLoginController::class, 'callback'])->name('auth.google.callback');
+Route::post('/vendors/sheet-hook', [VendorMasterController::class, 'sheetHook'])->name('vendors.sheet-hook');
 
 Route::middleware('auth')->group(function () {
     Route::get('/', [DashboardController::class, 'index'])->name('home');

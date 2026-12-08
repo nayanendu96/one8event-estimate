@@ -68,6 +68,41 @@ class VendorMasterController extends Controller
         }
     }
 
+    public function sheetHook(Request $request, GlobalVendorSheetSync $sync)
+    {
+        $given = (string) ($request->header('X-Sheet-Token') ?: $request->input('token', ''));
+        $expected = (string) config('services.sheet_hook_token');
+
+        if ($expected === '' || !hash_equals($expected, $given)) {
+            abort(403);
+        }
+
+        $values = $request->input('values');
+
+        if (!is_array($values) || $values === []) {
+            return response()->json(['ok' => false, 'error' => 'Missing sheet values'], 422);
+        }
+
+        $matrix = [];
+
+        foreach (array_slice($values, 0, 5000) as $row) {
+            if (!is_array($row)) {
+                continue;
+            }
+
+            $matrix[] = array_map(
+                fn ($cell) => trim((string) (is_scalar($cell) ? $cell : '')),
+                array_slice($row, 0, 20)
+            );
+        }
+
+        try {
+            return response()->json($sync->syncFromMatrix($matrix));
+        } catch (Throwable $e) {
+            return response()->json(['ok' => false, 'error' => $e->getMessage()], 422);
+        }
+    }
+
     public function show(Vendor $vendor)
     {
         $vendor->load('category');

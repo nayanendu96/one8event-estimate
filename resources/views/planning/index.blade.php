@@ -5,28 +5,18 @@
 @section('content')
 @php
     $money = fn ($amount) => number_format((float) $amount, 2, '.', ',');
-    $balanceLabel = function ($amount) use ($money) {
-        $amount = round((float) $amount, 2);
-
-        if ($amount < -0.004) {
-            return $money(abs($amount)).' overpaid';
-        }
-
-        return $money($amount);
-    };
 @endphp
 @php
     $activeFilter = $filter ?? 'all';
     $filterLabels = [
         'all' => 'All accepted',
         'pending' => 'Planning pending',
-        'balance_due' => 'Vendor balance due',
     ];
 @endphp
 <div class="pageHead">
     <h1>Planning</h1>
 </div>
-<p class="lead">Accepted quotations. Balance is what is still payable to vendors after advances. An advance is a prepayment, not a cost.</p>
+<p class="lead">Accepted quotations. Planning is complete when every item has a vendor.</p>
 
 @if ($errors->any())
     <p class="formError">{{ $errors->first() }}</p>
@@ -46,9 +36,7 @@
 @if ($rows === [])
     <p class="empty">
         @if ($activeFilter === 'pending')
-            No upcoming events waiting on planning.
-        @elseif ($activeFilter === 'balance_due')
-            No vendor balances due.
+            No upcoming events waiting on a vendor.
         @else
             No accepted quotations.
         @endif
@@ -62,8 +50,6 @@
                     <th>Event date</th>
                     <th>Planning</th>
                     <th class="num">Vendor cost</th>
-                    <th class="num">Advances</th>
-                    <th class="num">Balance</th>
                     <th></th>
                 </tr>
             </thead>
@@ -82,10 +68,6 @@
                             @endif
                         </td>
                         <td class="num">{{ $row['figures'] ? $money($row['figures']['vendor_cost']) : '—' }}</td>
-                        <td class="num">{{ $row['figures'] ? $money($row['figures']['advances']) : '—' }}</td>
-                        <td class="num {{ $row['figures'] && $row['figures']['balance'] < -0.004 ? 'is-overpaid' : '' }}">
-                            {{ $row['figures'] ? $balanceLabel($row['figures']['balance']) : '—' }}
-                        </td>
                         <td>
                             <div class="actions">
                                 @if ($row['plan'])

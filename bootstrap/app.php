@@ -30,6 +30,9 @@ return Application::configure(basePath: dirname(__DIR__))
             BindEstimateUser::class,
             PanelRedirects::class,
         ]);
+        $middleware->validateCsrfTokens(except: [
+            'vendors/sheet-hook',
+        ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         //

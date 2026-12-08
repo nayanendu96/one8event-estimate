@@ -156,7 +156,7 @@
     </div>
     <p class="dirEmpty" data-dir-empty hidden>No vendors match this search.</p>
 </section>
-<p class="infoStrip"><i class="fa-solid fa-circle-info"></i> Local vendors are used in planning. Global vendors come from the partnership Google Form and stay out of planning for later R&amp;D. Auto-sync runs every 15 minutes when the scheduler is active.</p>
+<p class="infoStrip"><i class="fa-solid fa-circle-info"></i> Local vendors are used in planning. Global vendors come from the partnership Google Form and stay out of planning for later R&amp;D. The form sheet sends new vendors to this site on its own. No server cron is required.</p>
 @endsection
 
 @push('scripts')
