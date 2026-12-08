@@ -45,6 +45,9 @@ jobs:
           if grep -q '^APP_URL=https://one8event.com/estimate/v2$' .env; then
             sed -i 's|^APP_URL=https://one8event.com/estimate/v2$|APP_URL=https://one8event.com/estimate|' .env
           fi
+          if grep -q '^SESSION_PATH=/estimate/v2$' .env; then
+            sed -i 's|^SESSION_PATH=/estimate/v2$|SESSION_PATH=/estimate|' .env
+          fi
           composer install --no-dev --no-scripts --prefer-dist --no-interaction
           php artisan package:discover --ansi
           php artisan migrate --force
