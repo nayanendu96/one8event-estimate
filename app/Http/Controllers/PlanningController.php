@@ -8,6 +8,7 @@ use App\Models\PlanningManpower;
 use App\Models\User;
 use App\Models\Vendor;
 use App\Services\EstimateBridge;
+use App\Services\PlanningChangeLog;
 use App\Services\PlanningSheet;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
@@ -142,8 +143,17 @@ class PlanningController extends Controller
             ['estimate_id' => $estimate->id],
             ['company_name' => $estimate->company_name]
         );
+        $wasComplete = (bool) $planning->marked_complete;
+        $startedAsNew = $planning->wasRecentlyCreated;
         $planning->marked_complete = true;
         $planning->save();
+
+        if (!$wasComplete) {
+            PlanningChangeLog::write(
+                $planning,
+                PlanningChangeLog::status($startedAsNew ? 'Not started' : 'In progress', 'Completed')
+            );
+        }
 
         return redirect()
             ->route('planning.index', ['filter' => 'completed'])
@@ -152,8 +162,13 @@ class PlanningController extends Controller
 
     public function reopen(Planning $planning)
     {
+        $wasComplete = (bool) $planning->marked_complete;
         $planning->marked_complete = false;
         $planning->save();
+
+        if ($wasComplete) {
+            PlanningChangeLog::write($planning, PlanningChangeLog::status('Completed', 'In progress'));
+        }
 
         return redirect()
             ->route('planning.index', ['filter' => 'progress'])
@@ -171,12 +186,13 @@ class PlanningController extends Controller
             'manpower.user',
             'advances.vendor',
             'advances.user',
+            'changes.user',
         ]);
 
         $row = $this->estimateArray($estimate);
         $tab = session('tab', 'items');
 
-        if (!in_array($tab, ['items', 'manpower', 'summary'], true)) {
+        if (!in_array($tab, ['items', 'manpower', 'summary', 'changes'], true)) {
             $tab = 'items';
         }
 
@@ -225,13 +241,15 @@ class PlanningController extends Controller
         }
 
         $errors = [];
-        $manpower = $this->manpowerPayload($request, $this->people($planning)->keyBy('id'), $errors);
+        $people = $this->people($planning)->keyBy('id');
+        $manpower = $this->manpowerPayload($request, $people, $errors);
 
         if ($errors !== []) {
             return $this->back($planning, $tab, $errors);
         }
 
-        DB::transaction(function () use ($request, $planning, $manpower) {
+        DB::transaction(function () use ($request, $planning, $manpower, $people) {
+            $entries = PlanningChangeLog::entries($planning, $request, $manpower, $people);
             $notes = trim((string) $request->input('notes', ''));
             $planning->notes = $notes === '' ? null : $notes;
             $planning->save();
@@ -241,6 +259,8 @@ class PlanningController extends Controller
             foreach ($manpower as $row) {
                 $planning->manpower()->create($row);
             }
+
+            PlanningChangeLog::write($planning, $entries);
         });
 
         return redirect()
@@ -419,7 +439,7 @@ class PlanningController extends Controller
     {
         $tab = (string) $request->input('return_tab', 'items');
 
-        return in_array($tab, ['items', 'manpower', 'summary'], true) ? $tab : 'items';
+        return in_array($tab, ['items', 'manpower', 'summary', 'changes'], true) ? $tab : 'items';
     }
 
     private function estimateOrAbort(string $id): Estimate
