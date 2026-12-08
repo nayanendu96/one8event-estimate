@@ -104,7 +104,7 @@ class GlobalVendorSheetSync
 
         if (str_starts_with($body, '<!DOCTYPE') || str_starts_with($body, '<html')) {
             throw new RuntimeException(
-                'Google Sheet download returned a login page. Add a service account key, publish a CSV URL into vendors.sheet_csv_url, or share as Anyone with the link → Viewer.'
+                'Google Sheet is not connected on this server. Open Vendors and use Sync from Google Sheet, then allow access with the account that owns the form.'
             );
         }
 

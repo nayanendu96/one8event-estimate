@@ -24,13 +24,15 @@ class PlanningController extends Controller
 
     public function index(Request $request)
     {
-        $filter = (string) $request->query('filter', 'all');
+        $filter = (string) $request->query('filter', 'new');
 
-        if (!in_array($filter, ['all', 'pending'], true)) {
-            $filter = 'all';
+        if ($filter === 'pending') {
+            $filter = 'new';
         }
 
-        $today = (new \DateTimeImmutable('now', new \DateTimeZone('Asia/Kolkata')))->format('Y-m-d');
+        if (!in_array($filter, ['new', 'progress', 'completed'], true)) {
+            $filter = 'new';
+        }
 
         $estimates = Estimate::query()
             ->where('is_deleted', 0)
@@ -53,28 +55,26 @@ class PlanningController extends Controller
             ->keyBy('estimate_id');
 
         $rows = [];
+        $counts = ['new' => 0, 'progress' => 0, 'completed' => 0];
 
         foreach ($sorted as $estimate) {
             $eventRaw = estimate_extract_event_date($estimate['data'] ?? '');
             $plan = $plans->get($estimate['id']);
+            $figures = $plan ? PlanningSheet::listFigures($plan) : null;
+            $stage = $this->stage($plan, $figures);
+            $counts[$stage]++;
             $rows[] = [
                 'id' => $estimate['id'],
                 'company' => $this->companyName($estimate),
                 'event' => estimate_format_event_date($eventRaw),
                 'event_ymd' => estimate_parse_event_date_ymd($eventRaw),
                 'plan' => $plan,
-                'figures' => $plan ? PlanningSheet::listFigures($plan) : null,
+                'figures' => $figures,
+                'stage' => $stage,
             ];
         }
 
-        if ($filter === 'pending') {
-            $rows = array_values(array_filter($rows, function (array $row) use ($today) {
-                $ymd = (string) ($row['event_ymd'] ?? '');
-                $planned = (bool) ($row['figures']['planned'] ?? false);
-
-                return $ymd !== '' && $ymd >= $today && !$planned;
-            }));
-        }
+        $rows = array_values(array_filter($rows, fn (array $row) => $row['stage'] === $filter));
 
         $keptPlans = Planning::query()
             ->with(['lines', 'advances'])
@@ -104,8 +104,9 @@ class PlanningController extends Controller
 
         return view('planning.index', [
             'rows' => $rows,
-            'kept' => $filter === 'all' ? $kept : [],
+            'kept' => $filter === 'completed' ? $kept : [],
             'filter' => $filter,
+            'counts' => $counts,
         ]);
     }
 
@@ -125,6 +126,38 @@ class PlanningController extends Controller
         );
 
         return redirect()->route('planning.show', $planning);
+    }
+
+    public function complete(string $id)
+    {
+        $estimate = $this->estimateOrAbort($id);
+
+        if (estimate_workflow_status_normalize((string) $estimate->workflow_status) !== 'accepted') {
+            return redirect()
+                ->route('planning.index', ['filter' => 'new'])
+                ->withErrors(['access' => 'Only an accepted quotation can be marked complete.']);
+        }
+
+        $planning = Planning::query()->firstOrCreate(
+            ['estimate_id' => $estimate->id],
+            ['company_name' => $estimate->company_name]
+        );
+        $planning->marked_complete = true;
+        $planning->save();
+
+        return redirect()
+            ->route('planning.index', ['filter' => 'completed'])
+            ->with('status', $this->companyName($this->estimateArray($estimate)).' marked complete.');
+    }
+
+    public function reopen(Planning $planning)
+    {
+        $planning->marked_complete = false;
+        $planning->save();
+
+        return redirect()
+            ->route('planning.index', ['filter' => 'progress'])
+            ->with('status', ($planning->company_name ?: 'Quotation').' moved back to in progress.');
     }
 
     public function show(Planning $planning)
@@ -428,6 +461,15 @@ class PlanningController extends Controller
         }
 
         return $row;
+    }
+
+    private function stage(?Planning $plan, ?array $figures): string
+    {
+        if ($figures && ($figures['planned'] ?? false)) {
+            return 'completed';
+        }
+
+        return $plan ? 'progress' : 'new';
     }
 
     private function companyName(array $estimate): string

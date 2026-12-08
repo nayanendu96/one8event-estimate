@@ -5,18 +5,22 @@
 @section('content')
 @php
     $money = fn ($amount) => number_format((float) $amount, 2, '.', ',');
-@endphp
-@php
-    $activeFilter = $filter ?? 'all';
+    $activeFilter = $filter ?? 'new';
+    $counts = $counts ?? ['new' => 0, 'progress' => 0, 'completed' => 0];
     $filterLabels = [
-        'all' => 'All accepted',
-        'pending' => 'Planning pending',
+        'new' => 'New',
+        'progress' => 'In progress',
+        'completed' => 'Completed',
     ];
 @endphp
 <div class="pageHead">
     <h1>Planning</h1>
 </div>
-<p class="lead">Accepted quotations. Planning is complete when every item has a vendor.</p>
+<p class="lead">Accepted quotations. A plan is complete when every item has a vendor, or when you mark an old quotation complete without planning it.</p>
+
+@if (session('status'))
+    <p class="notice">{{ session('status') }}</p>
+@endif
 
 @if ($errors->any())
     <p class="formError">{{ $errors->first() }}</p>
@@ -24,10 +28,10 @@
 
 <div class="filterRow">
     <div class="filterBar">
-        <div class="filterPills" role="group" aria-label="Planning filters">
+        <div class="filterPills" role="group" aria-label="Planning stages">
             @foreach ($filterLabels as $key => $label)
                 @php $isActive = $activeFilter === $key; @endphp
-                <a class="acceptedFilterPill {{ $isActive ? 'is-active' : '' }}" href="{{ route('planning.index', $key === 'all' ? [] : ['filter' => $key]) }}" @if ($isActive) aria-current="page" @endif>{{ $label }}</a>
+                <a class="acceptedFilterPill {{ $isActive ? 'is-active' : '' }}" href="{{ route('planning.index', ['filter' => $key]) }}" @if ($isActive) aria-current="page" @endif>{{ $label }} ({{ $counts[$key] }})</a>
             @endforeach
         </div>
     </div>
@@ -35,10 +39,12 @@
 
 @if ($rows === [])
     <p class="empty">
-        @if ($activeFilter === 'pending')
-            No upcoming events waiting on a vendor.
+        @if ($activeFilter === 'progress')
+            Nothing is in progress.
+        @elseif ($activeFilter === 'completed')
+            No completed planning yet.
         @else
-            No accepted quotations.
+            No quotations are waiting to be planned.
         @endif
     </p>
 @else
@@ -55,16 +61,22 @@
             </thead>
             <tbody>
                 @foreach ($rows as $row)
+                    @php
+                        $marked = (bool) ($row['figures']['marked_complete'] ?? false);
+                        $vendorsAssigned = (bool) ($row['figures']['vendors_assigned'] ?? false);
+                    @endphp
                     <tr>
                         <td>{{ $row['company'] }}</td>
                         <td>{!! $row['event'] !== '' ? $row['event'] : '—' !!}</td>
                         <td>
-                            @if (!$row['plan'])
-                                <span class="badge">Not started</span>
-                            @elseif ($row['figures']['planned'])
-                                <span class="badge is-yes">Planned</span>
-                            @else
+                            @if ($row['stage'] === 'completed' && $marked && !$vendorsAssigned)
+                                <span class="badge is-yes">Closed</span>
+                            @elseif ($row['stage'] === 'completed')
+                                <span class="badge is-yes">Completed</span>
+                            @elseif ($row['stage'] === 'progress')
                                 <span class="badge is-no">In progress</span>
+                            @else
+                                <span class="badge">New</span>
                             @endif
                         </td>
                         <td class="num">{{ $row['figures'] ? $money($row['figures']['vendor_cost']) : '—' }}</td>
@@ -76,6 +88,17 @@
                                     <form method="post" action="{{ route('planning.start', $row['id']) }}">
                                         @csrf
                                         <button class="btn small" type="submit">Start planning</button>
+                                    </form>
+                                @endif
+                                @if ($row['stage'] !== 'completed')
+                                    <form method="post" action="{{ route('planning.complete', $row['id']) }}">
+                                        @csrf
+                                        <button class="btn secondary small" type="submit" data-confirm="Mark {{ $row['company'] }} complete without planning it?">Mark complete</button>
+                                    </form>
+                                @elseif ($marked && !$vendorsAssigned)
+                                    <form method="post" action="{{ route('planning.reopen', $row['plan']) }}">
+                                        @csrf
+                                        <button class="btn secondary small" type="submit">Reopen</button>
                                     </form>
                                 @endif
                             </div>

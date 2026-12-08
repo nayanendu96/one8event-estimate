@@ -126,13 +126,16 @@ class PlanningSheet
         $cost = round($lines->sum(fn (PlanningLine $line) => (float) $line->amount), 2);
         $gst = round($lines->sum(fn (PlanningLine $line) => (float) $line->gst_amount), 2);
         $advances = round($planning->advances->where('party_type', 'vendor')->sum(fn ($advance) => (float) $advance->amount), 2);
-        $planned = $lines->isNotEmpty() && $lines->every(fn (PlanningLine $line) => $line->vendor_id !== null);
+        $vendorsAssigned = $lines->isNotEmpty() && $lines->every(fn (PlanningLine $line) => $line->vendor_id !== null);
+        $markedComplete = (bool) $planning->marked_complete;
 
         return [
             'vendor_cost' => $cost,
             'advances' => $advances,
             'balance' => round($cost + $gst - $advances, 2),
-            'planned' => $planned,
+            'vendors_assigned' => $vendorsAssigned,
+            'marked_complete' => $markedComplete,
+            'planned' => $markedComplete || $vendorsAssigned,
         ];
     }
 
