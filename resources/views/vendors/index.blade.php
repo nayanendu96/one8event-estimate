@@ -5,16 +5,26 @@
 @section('settings')
 @php
     $activeScope = $scope ?? 'all';
+    $canAddVendor = auth()->user()->allows('vendors.add');
+    $canSyncVendors = auth()->user()->allowsAny(['vendors.global_add', 'vendors.global_update']);
+    $canOpenLocal = auth()->user()->allowsAny(['vendors.edit', 'vendors.update']);
+    $canOpenGlobal = auth()->user()->allowsAny(['vendors.global_edit', 'vendors.global_update']);
+    $canDeleteLocal = auth()->user()->allows('vendors.delete');
+    $canDeleteGlobal = auth()->user()->allows('vendors.global_delete');
 @endphp
 <section class="card">
     <div class="cardHead">
         <h2>Vendors <span class="cardNote">Suppliers for the items in the item list</span></h2>
         <div class="pageActions">
+            @if ($canSyncVendors)
             <form method="post" action="{{ route('vendors.sync-sheet') }}">
                 @csrf
                 <button class="btn secondary" type="submit"><i class="fa-solid fa-cloud-arrow-down"></i> Sync from Google Sheet</button>
             </form>
-            <a class="btn" href="{{ route('vendors.create') }}" data-panel="{{ route('vendors.create') }}"><i class="fa-solid fa-plus"></i> Add vendor</a>
+            @endif
+            @if ($canAddVendor)
+                <a class="btn" href="{{ route('vendors.create') }}" data-panel="{{ route('vendors.create') }}"><i class="fa-solid fa-plus"></i> Add vendor</a>
+            @endif
         </div>
     </div>
 
@@ -129,11 +139,15 @@
                                 </button>
                                 <div class="rowMenuList" hidden>
                                     <a href="{{ route('vendors.show', $vendor) }}"><i class="fa-solid fa-id-card"></i><span>View profile</span></a>
-                                    <a href="{{ route('vendors.edit', $vendor) }}" data-panel="{{ route('vendors.edit', $vendor) }}"><i class="fa-solid fa-pen"></i><span>Edit</span></a>
+                                    @if ($vendor->is_global ? $canOpenGlobal : $canOpenLocal)
+                                        <a href="{{ route('vendors.edit', $vendor) }}" data-panel="{{ route('vendors.edit', $vendor) }}"><i class="fa-solid fa-pen"></i><span>Edit</span></a>
+                                    @endif
+                                    @if ($vendor->is_global ? $canDeleteGlobal : $canDeleteLocal)
                                     <form method="post" action="{{ route('vendors.destroy', $vendor) }}">
                                         @csrf
                                         <button class="is-danger" type="submit" data-confirm="Delete {{ $vendor->name }}?"><i class="fa-solid fa-trash-can"></i><span>Delete</span></button>
                                     </form>
+                                    @endif
                                 </div>
                             </div>
                         </td>

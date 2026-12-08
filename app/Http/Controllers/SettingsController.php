@@ -17,14 +17,20 @@ class SettingsController extends Controller
         $user = Auth::user();
 
         $tabs = [
-            'users.manage' => 'users.index',
-            'parties.manage' => 'parties.index',
-            'vendors.manage' => 'vendors.index',
-            'items.manage' => 'items.index',
+            'users.index' => ['users.manage'],
+            'parties.index' => Access::actions('parties'),
+            'vendors.index' => array_merge(Access::actions('vendors'), [
+                'vendors.global_add',
+                'vendors.global_edit',
+                'vendors.global_update',
+                'vendors.global_delete',
+            ]),
+            'items.index' => Access::actions('items'),
+            'categories.index' => Access::actions('categories'),
         ];
 
-        foreach ($tabs as $permission => $route) {
-            if ($user && $user->allows($permission)) {
+        foreach ($tabs as $route => $abilities) {
+            if ($user && $user->allowsAny($abilities)) {
                 return redirect()->route($route);
             }
         }

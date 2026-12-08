@@ -19,13 +19,19 @@
 @endsection
 
 @section('formFooter')
-    @if ($category->exists)
+    @php
+        $canSaveCategory = $category->exists ? auth()->user()->allows('categories.update') : auth()->user()->allows('categories.add');
+        $canDeleteCategory = $category->exists && auth()->user()->allows('categories.delete');
+    @endphp
+    @if ($canDeleteCategory)
         <button class="btn danger" type="submit" form="recordDeleteForm" data-confirm="Delete {{ $category->name }}?">Delete</button>
     @endif
     <span class="spacer"></span>
     <a class="btn secondary" href="{{ route('categories.index') }}" data-panel-close>Cancel</a>
-    <button class="btn" type="submit" form="recordForm">{{ $category->exists ? 'Save changes' : 'Add category' }}</button>
-    @if ($category->exists)
+    @if ($canSaveCategory)
+        <button class="btn" type="submit" form="recordForm">{{ $category->exists ? 'Save changes' : 'Add category' }}</button>
+    @endif
+    @if ($canDeleteCategory)
         <form id="recordDeleteForm" method="post" action="{{ route('categories.destroy', $category) }}">@csrf</form>
     @endif
 @endsection

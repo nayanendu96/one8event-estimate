@@ -21,7 +21,7 @@ class EstimatePageController extends Controller
             return redirect()->route($user->isManager() ? 'estimates.manager' : 'estimates.index');
         }
 
-        if ($user && $user->allows('items.manage')) {
+        if ($user && $user->allowsAny(\App\Support\Access::actions('items'))) {
             return redirect()->route('items.index');
         }
 
@@ -29,11 +29,14 @@ class EstimatePageController extends Controller
             return redirect()->route('users.index');
         }
 
-        if ($user && $user->allows('parties.manage')) {
+        if ($user && $user->allowsAny(\App\Support\Access::actions('parties'))) {
             return redirect()->route('parties.index');
         }
 
-        if ($user && $user->allows('vendors.manage')) {
+        if ($user && $user->allowsAny(array_merge(
+            \App\Support\Access::actions('vendors'),
+            ['vendors.global_add', 'vendors.global_edit', 'vendors.global_update', 'vendors.global_delete']
+        ))) {
             return redirect()->route('vendors.index');
         }
 

@@ -227,11 +227,14 @@ class VendorMasterController extends Controller
 
     public function edit(Vendor $vendor)
     {
+        $this->denyVendor($vendor, 'open');
+
         return view('vendors.form', $this->formData($vendor));
     }
 
     public function update(Request $request, Vendor $vendor)
     {
+        $this->denyVendor($vendor, 'update');
         $vendor = $this->saveVendor($request, $vendor);
 
         return redirect()
@@ -241,12 +244,29 @@ class VendorMasterController extends Controller
 
     public function destroy(Vendor $vendor)
     {
+        $this->denyVendor($vendor, 'delete');
         $name = $vendor->name;
         $vendor->delete();
 
         return redirect()
             ->route('vendors.index')
             ->with('status', $name.' deleted.');
+    }
+
+    private function denyVendor(Vendor $vendor, string $action): void
+    {
+        $user = Auth::user();
+        $global = (bool) $vendor->is_global;
+        $allowed = match ($action) {
+            'open' => $global
+                ? $user->allowsAny(['vendors.global_edit', 'vendors.global_update'])
+                : $user->allowsAny(['vendors.edit', 'vendors.update']),
+            'update' => $user->allows($global ? 'vendors.global_update' : 'vendors.update'),
+            'delete' => $user->allows($global ? 'vendors.global_delete' : 'vendors.delete'),
+            default => false,
+        };
+
+        abort_unless($allowed, 403);
     }
 
     private function formData(Vendor $vendor): array

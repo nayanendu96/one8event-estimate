@@ -31,6 +31,12 @@ class Access
             return $grants[$role][$ability];
         }
 
+        $legacy = self::legacyAbility($ability);
+
+        if ($legacy !== null && isset($grants[$role][$legacy])) {
+            return $grants[$role][$legacy];
+        }
+
         [$module, $name] = explode('.', $ability, 2);
         $roles = config('access.modules.'.$module.'.abilities.'.$name.'.roles', []);
 
@@ -54,6 +60,28 @@ class Access
         }
 
         self::$grants = null;
+    }
+
+    public static function actions(string $module): array
+    {
+        return [
+            $module.'.view',
+            $module.'.add',
+            $module.'.edit',
+            $module.'.update',
+            $module.'.delete',
+        ];
+    }
+
+    public static function any(?string $role, array $abilities): bool
+    {
+        foreach ($abilities as $ability) {
+            if (self::allows($role, $ability)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     public static function forRole(string $role): array
@@ -81,6 +109,26 @@ class Access
             'granted' => $granted,
             'denied' => $denied,
         ];
+    }
+
+    private static function legacyAbility(string $ability): ?string
+    {
+        $managed = [
+            'items.view', 'items.add', 'items.edit', 'items.update', 'items.delete',
+            'categories.view', 'categories.add', 'categories.edit', 'categories.update', 'categories.delete',
+        ];
+
+        if (in_array($ability, $managed, true)) {
+            return 'items.manage';
+        }
+
+        foreach (['parties', 'vendors'] as $module) {
+            if (str_starts_with($ability, $module.'.')) {
+                return $module.'.manage';
+            }
+        }
+
+        return null;
     }
 
     private static function grants(): array

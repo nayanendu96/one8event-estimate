@@ -147,13 +147,21 @@
 @endsection
 
 @section('formFooter')
-    @if ($vendor->exists)
+    @php
+        $canSaveVendor = !$vendor->exists
+            ? auth()->user()->allows('vendors.add')
+            : auth()->user()->allows($vendor->is_global ? 'vendors.global_update' : 'vendors.update');
+        $canDeleteVendor = $vendor->exists && auth()->user()->allows($vendor->is_global ? 'vendors.global_delete' : 'vendors.delete');
+    @endphp
+    @if ($canDeleteVendor)
         <button class="btn danger" type="submit" form="recordDeleteForm" data-confirm="Delete {{ $vendor->name }}?">Delete</button>
     @endif
     <span class="spacer"></span>
     <a class="btn secondary" href="{{ route('vendors.index') }}" data-panel-close>Cancel</a>
-    <button class="btn" type="submit" form="recordForm">{{ $vendor->exists ? 'Save changes' : 'Add vendor' }}</button>
-    @if ($vendor->exists)
+    @if ($canSaveVendor)
+        <button class="btn" type="submit" form="recordForm">{{ $vendor->exists ? 'Save changes' : 'Add vendor' }}</button>
+    @endif
+    @if ($canDeleteVendor)
         <form id="recordDeleteForm" method="post" action="{{ route('vendors.destroy', $vendor) }}">@csrf</form>
     @endif
 @endsection

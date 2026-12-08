@@ -3,10 +3,18 @@
 @section('title', 'Settings - Item categories')
 
 @section('settings')
+@php
+    $canAddCategory = auth()->user()->allows('categories.add');
+    $canOpenCategory = auth()->user()->allowsAny(['categories.edit', 'categories.update']);
+    $canUpdateCategory = auth()->user()->allows('categories.update');
+    $canDeleteCategory = auth()->user()->allows('categories.delete');
+@endphp
 <section class="card">
     <div class="cardHead">
         <h2>Item categories <span class="cardNote">{{ $categories->count() }} {{ \Illuminate\Support\Str::plural('category', $categories->count()) }}</span></h2>
-        <a class="btn" href="{{ route('categories.create') }}" data-panel="{{ route('categories.create') }}"><i class="fa-solid fa-plus"></i> Add category</a>
+        @if ($canAddCategory)
+            <a class="btn" href="{{ route('categories.create') }}" data-panel="{{ route('categories.create') }}"><i class="fa-solid fa-plus"></i> Add category</a>
+        @endif
     </div>
     <div class="tableWrap">
         <table class="data">
@@ -21,27 +29,35 @@
                 @forelse ($categories as $category)
                     <tr data-id="{{ $category->id }}">
                         <td class="dragCell">
-                            <span class="dragHandle" draggable="true" title="Drag to reorder" aria-label="Drag to reorder"><i class="fa-solid fa-grip-vertical"></i></span>
+                            @if ($canUpdateCategory)
+                                <span class="dragHandle" draggable="true" title="Drag to reorder" aria-label="Drag to reorder"><i class="fa-solid fa-grip-vertical"></i></span>
+                            @endif
                         </td>
                         <td>
-                            <div class="entity" data-panel="{{ route('categories.edit', $category) }}">
+                            <div class="entity" @if ($canOpenCategory) data-panel="{{ route('categories.edit', $category) }}" @endif>
                                 <span class="avatarInit" style="--hue: {{ crc32(mb_strtolower($category->name)) % 360 }}"><i class="fa-solid fa-tag"></i></span>
                                 <div class="entityText">{{ $category->name }}</div>
                             </div>
                         </td>
                         <td class="actionsCell">
+                            @if ($canOpenCategory || $canDeleteCategory)
                             <div class="rowMenu">
                                 <button type="button" class="iconBtn rowMenuBtn" aria-label="Actions" aria-haspopup="true" aria-expanded="false">
                                     <i class="fa-solid fa-ellipsis-vertical"></i>
                                 </button>
                                 <div class="rowMenuList" hidden>
-                                    <a href="{{ route('categories.edit', $category) }}" data-panel="{{ route('categories.edit', $category) }}"><i class="fa-solid fa-pen"></i><span>Edit</span></a>
+                                    @if ($canOpenCategory)
+                                        <a href="{{ route('categories.edit', $category) }}" data-panel="{{ route('categories.edit', $category) }}"><i class="fa-solid fa-pen"></i><span>Edit</span></a>
+                                    @endif
+                                    @if ($canDeleteCategory)
                                     <form method="post" action="{{ route('categories.destroy', $category) }}">
                                         @csrf
                                         <button class="is-danger" type="submit" data-confirm="Delete {{ $category->name }}?"><i class="fa-solid fa-trash"></i><span>Delete</span></button>
                                     </form>
+                                    @endif
                                 </div>
                             </div>
+                            @endif
                         </td>
                     </tr>
                 @empty
@@ -53,7 +69,11 @@
         </table>
     </div>
 </section>
-<p class="infoStrip"><i class="fa-solid fa-circle-info"></i> Drag a category to set the order used on quotations. Click a name to edit or delete it.</p>
+@if ($canUpdateCategory)
+    <p class="infoStrip"><i class="fa-solid fa-circle-info"></i> Drag a category to set the order used on quotations. Click a name to edit it.</p>
+@elseif ($canOpenCategory)
+    <p class="infoStrip"><i class="fa-solid fa-circle-info"></i> Click a category name to open it.</p>
+@endif
 @endsection
 
 @push('scripts')
