@@ -129,7 +129,7 @@ class DashboardController extends Controller
                 'label' => 'Planning pending',
                 'value' => (string) count($pendingPlans),
                 'sub' => 'upcoming events missing a vendor',
-                'url' => route('planning.index', ['filter' => 'pending']),
+                'url' => route('planning.index', ['filter' => 'new']),
             ];
         }
 

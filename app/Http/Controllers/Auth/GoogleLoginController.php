@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Services\GlobalVendorSheetSync;
 use App\Support\GoogleLogin;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -34,7 +35,9 @@ class GoogleLoginController extends Controller
         }
 
         $state = Str::random(40);
-        $redirectUri = $request->getSchemeAndHttpHost().$request->getBaseUrl().'/auth/google/callback';
+        $redirectUri = app()->environment('local')
+            ? $request->getSchemeAndHttpHost().$request->getBaseUrl().'/auth/google/callback'
+            : route('auth.google.callback');
         $request->session()->put('google_oauth_state', $state);
         $request->session()->put('google_oauth_purpose', 'sheets');
         $request->session()->put('google_oauth_redirect', $redirectUri);
@@ -66,6 +69,20 @@ class GoogleLoginController extends Controller
                 );
             } catch (\RuntimeException $e) {
                 return $this->fail($e->getMessage());
+            }
+
+            if ($request->session()->pull('google_oauth_sync_after')) {
+                try {
+                    $result = app(GlobalVendorSheetSync::class)->sync();
+
+                    return redirect()
+                        ->route('vendors.index', ['scope' => 'global'])
+                        ->with('status', 'Google Sheet connected. '.$result['status']);
+                } catch (\Throwable $e) {
+                    return redirect()
+                        ->route('vendors.index', ['scope' => 'global'])
+                        ->withErrors(['sheet' => $e->getMessage()]);
+                }
             }
 
             return redirect()->route('vendors.index', ['scope' => 'global']);

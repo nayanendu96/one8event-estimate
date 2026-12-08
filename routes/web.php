@@ -126,6 +126,10 @@ Route::middleware('auth')->group(function () {
         Route::post('/quotations/{id}/planning', [PlanningController::class, 'start'])
             ->where('id', '[a-f0-9]+')
             ->name('planning.start');
+        Route::post('/quotations/{id}/planning/complete', [PlanningController::class, 'complete'])
+            ->where('id', '[a-f0-9]+')
+            ->name('planning.complete');
+        Route::post('/planning/{planning}/reopen', [PlanningController::class, 'reopen'])->name('planning.reopen');
         Route::get('/planning/{planning}', [PlanningController::class, 'show'])->name('planning.show');
         Route::put('/planning/{planning}', [PlanningController::class, 'update'])->name('planning.update');
     });

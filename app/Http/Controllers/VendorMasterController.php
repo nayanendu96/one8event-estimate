@@ -8,6 +8,8 @@ use App\Models\PlanningAdvance;
 use App\Models\PlanningLine;
 use App\Models\Vendor;
 use App\Services\GlobalVendorSheetSync;
+use App\Support\GoogleLogin;
+use App\Support\GoogleServiceAccount;
 use App\Support\GstStates;
 use Carbon\Carbon;
 use DateTimeImmutable;
@@ -53,8 +55,14 @@ class VendorMasterController extends Controller
         ]);
     }
 
-    public function syncSheet(GlobalVendorSheetSync $sync)
+    public function syncSheet(Request $request, GlobalVendorSheetSync $sync)
     {
+        if (!is_file(GoogleServiceAccount::credentialsPath()) && !GoogleLogin::hasSheetsToken()) {
+            $request->session()->put('google_oauth_sync_after', true);
+
+            return redirect()->route('auth.google.sheets');
+        }
+
         try {
             $result = $sync->sync();
 

@@ -13,12 +13,14 @@ class Planning extends Model
         'company_name',
         'event_date',
         'notes',
+        'marked_complete',
     ];
 
     protected function casts(): array
     {
         return [
             'event_date' => 'date',
+            'marked_complete' => 'boolean',
         ];
     }
 
