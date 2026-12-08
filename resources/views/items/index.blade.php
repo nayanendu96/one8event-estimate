@@ -42,9 +42,9 @@
                     <th>Item</th>
                     <th>Category</th>
                     <th>Unit</th>
+                    <th class="num">B2V rate</th>
                     <th class="num">B2B rate</th>
                     <th class="num">D2C rate</th>
-                    <th class="num">B2V rate</th>
                     <th></th>
                 </tr>
             </thead>
@@ -60,9 +60,9 @@
                         </td>
                         <td>{{ $item->category->name ?? '—' }}</td>
                         <td>{{ $item->unit ?: '—' }}</td>
+                        <td class="num">{{ $item->b2v_rate !== '' && $item->b2v_rate !== null ? $item->b2v_rate : '—' }}</td>
                         <td class="num">{{ $item->b2b_rate !== '' && $item->b2b_rate !== null ? $item->b2b_rate : '—' }}</td>
                         <td class="num">{{ $item->d2c_rate !== '' && $item->d2c_rate !== null ? $item->d2c_rate : '—' }}</td>
-                        <td class="num">{{ $item->b2v_rate !== '' && $item->b2v_rate !== null ? $item->b2v_rate : '—' }}</td>
                         <td class="actionsCell">
                             <div class="rowMenu">
                                 <button type="button" class="iconBtn rowMenuBtn" aria-label="Actions" aria-haspopup="true" aria-expanded="false">
