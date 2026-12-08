@@ -16,31 +16,12 @@ class GlobalVendorSheetSync
 {
     public function sync(): array
     {
-        $started = now('Asia/Kolkata');
+        return $this->record(fn () => $this->upsertRows($this->fetchRows()));
+    }
 
-        try {
-            $rows = $this->fetchRows();
-            $result = $this->upsertRows($rows);
-            $summary = sprintf(
-                '%s · %d created · %d updated · %d skipped',
-                $started->format('d M Y H:i'),
-                $result['created'],
-                $result['updated'],
-                $result['skipped']
-            );
-            AppSetting::write('vendors.sheet_last_sync', $summary);
-            AppSetting::write('vendors.sheet_last_error', null);
-
-            return $result + ['status' => $summary, 'ok' => true];
-        } catch (Throwable $e) {
-            AppSetting::write('vendors.sheet_last_error', $e->getMessage());
-            AppSetting::write(
-                'vendors.sheet_last_sync',
-                'Failed '.$started->format('d M Y H:i').' · '.$e->getMessage()
-            );
-
-            throw $e;
-        }
+    public function syncFromMatrix(array $values): array
+    {
+        return $this->record(fn () => $this->upsertRows($this->rowsFromMatrix($values)));
     }
 
     private function fetchRows(): array
@@ -132,10 +113,15 @@ class GlobalVendorSheetSync
 
     public function syncFromCsv(string $csv): array
     {
+        return $this->record(fn () => $this->upsertRows($this->rowsFromMatrix($this->parseCsv($csv))));
+    }
+
+    private function record(callable $work): array
+    {
         $started = now('Asia/Kolkata');
 
         try {
-            $result = $this->upsertRows($this->rowsFromMatrix($this->parseCsv($csv)));
+            $result = $work();
             $summary = sprintf(
                 '%s · %d created · %d updated · %d skipped',
                 $started->format('d M Y H:i'),
@@ -149,6 +135,11 @@ class GlobalVendorSheetSync
             return $result + ['status' => $summary, 'ok' => true];
         } catch (Throwable $e) {
             AppSetting::write('vendors.sheet_last_error', $e->getMessage());
+            AppSetting::write(
+                'vendors.sheet_last_sync',
+                'Failed '.$started->format('d M Y H:i').' · '.$e->getMessage()
+            );
+
             throw $e;
         }
     }

@@ -4,7 +4,6 @@ namespace App\Http\Controllers;
 
 use App\Models\Estimate;
 use App\Models\Planning;
-use App\Models\PlanningAdvance;
 use App\Models\PlanningManpower;
 use App\Models\User;
 use App\Models\Vendor;
@@ -27,7 +26,7 @@ class PlanningController extends Controller
     {
         $filter = (string) $request->query('filter', 'all');
 
-        if (!in_array($filter, ['all', 'pending', 'balance_due'], true)) {
+        if (!in_array($filter, ['all', 'pending'], true)) {
             $filter = 'all';
         }
 
@@ -74,10 +73,6 @@ class PlanningController extends Controller
                 $planned = (bool) ($row['figures']['planned'] ?? false);
 
                 return $ymd !== '' && $ymd >= $today && !$planned;
-            }));
-        } elseif ($filter === 'balance_due') {
-            $rows = array_values(array_filter($rows, function (array $row) {
-                return ((float) ($row['figures']['balance'] ?? 0)) > 0.004;
             }));
         }
 
@@ -148,7 +143,7 @@ class PlanningController extends Controller
         $row = $this->estimateArray($estimate);
         $tab = session('tab', 'items');
 
-        if (!in_array($tab, ['items', 'manpower', 'advances', 'summary'], true)) {
+        if (!in_array($tab, ['items', 'manpower', 'summary'], true)) {
             $tab = 'items';
         }
 
@@ -158,7 +153,6 @@ class PlanningController extends Controller
             'vendors' => Vendor::query()->where('is_global', false)->orderBy('name')->get(),
             'people' => $this->people($planning),
             'manpowerRows' => $this->manpowerRows($planning),
-            'advanceRows' => $this->advanceRows($planning),
             'summary' => PlanningSheet::summarize($planning, $data, auth()->user()->allows('estimates.rates')),
             'accepted' => estimate_workflow_status_normalize((string) $estimate->workflow_status) === 'accepted',
             'company' => $this->companyName($row),
@@ -183,15 +177,6 @@ class PlanningController extends Controller
             'manpower.*.role' => ['nullable', 'in:labour,driver'],
             'manpower.*.days' => ['nullable', 'numeric', 'min:0'],
             'manpower.*.rate' => ['nullable', 'numeric', 'min:0'],
-            'advances' => ['nullable', 'array'],
-            'advances.*.party_type' => ['nullable', 'in:vendor,user'],
-            'advances.*.vendor_id' => ['nullable', 'integer', Rule::exists('vendors', 'id')->where(fn ($query) => $query->where('is_global', false))],
-            'advances.*.user_id' => ['nullable', 'integer', 'exists:users,id'],
-            'advances.*.amount' => ['nullable', 'numeric', 'min:0'],
-            'advances.*.paid_on' => ['nullable', 'date'],
-            'advances.*.mode' => ['nullable', 'in:cash,bank,upi'],
-            'advances.*.reference' => ['nullable', 'string', 'max:120'],
-            'advances.*.remarks' => ['nullable', 'string', 'max:500'],
         ], [], [
             'lines.*.vendor_id' => 'vendor',
             'lines.*.agreed_rate' => 'agreed rate',
@@ -200,11 +185,6 @@ class PlanningController extends Controller
             'manpower.*.role' => 'role',
             'manpower.*.days' => 'days',
             'manpower.*.rate' => 'daily rate',
-            'advances.*.amount' => 'advance amount',
-            'advances.*.paid_on' => 'advance date',
-            'advances.*.mode' => 'payment mode',
-            'advances.*.vendor_id' => 'vendor',
-            'advances.*.user_id' => 'person',
         ]);
 
         if ($validator->fails()) {
@@ -213,13 +193,12 @@ class PlanningController extends Controller
 
         $errors = [];
         $manpower = $this->manpowerPayload($request, $this->people($planning)->keyBy('id'), $errors);
-        $advances = $this->advancePayload($request, $manpower, $errors);
 
         if ($errors !== []) {
             return $this->back($planning, $tab, $errors);
         }
 
-        DB::transaction(function () use ($request, $planning, $manpower, $advances) {
+        DB::transaction(function () use ($request, $planning, $manpower) {
             $notes = trim((string) $request->input('notes', ''));
             $planning->notes = $notes === '' ? null : $notes;
             $planning->save();
@@ -228,13 +207,6 @@ class PlanningController extends Controller
 
             foreach ($manpower as $row) {
                 $planning->manpower()->create($row);
-            }
-
-            $planning->advances()->delete();
-
-            foreach ($advances as $row) {
-                $row['created_by'] = $request->user()->id;
-                $planning->advances()->create($row);
             }
         });
 
@@ -334,92 +306,6 @@ class PlanningController extends Controller
         return $rows;
     }
 
-    private function advancePayload(Request $request, array $manpower, array &$errors): array
-    {
-        $roster = [];
-
-        foreach ($manpower as $row) {
-            $roster[$row['user_id']] = true;
-        }
-
-        $rows = [];
-
-        foreach ($request->input('advances', []) as $index => $row) {
-            if (!is_array($row)) {
-                continue;
-            }
-
-            $party = $row['party_type'] ?? '';
-            $vendorId = $row['vendor_id'] ?? null;
-            $userId = $row['user_id'] ?? null;
-            $amount = $row['amount'] ?? null;
-            $date = $row['paid_on'] ?? null;
-            $mode = $row['mode'] ?? null;
-            $reference = trim((string) ($row['reference'] ?? ''));
-            $remarks = trim((string) ($row['remarks'] ?? ''));
-            $touched = $amount !== null || $date !== null || $reference !== '' || $remarks !== '' || $vendorId || $userId;
-
-            if (!$touched) {
-                continue;
-            }
-
-            $label = 'Advance row '.((int) $index + 1);
-            $value = $amount === null ? 0.0 : round((float) $amount, 2);
-            $valid = true;
-
-            if ($value <= 0) {
-                $errors[] = $label.': enter an amount greater than zero.';
-                $valid = false;
-            }
-
-            if ($date === null) {
-                $errors[] = $label.': choose a date.';
-                $valid = false;
-            }
-
-            if (!in_array($mode, ['cash', 'bank', 'upi'], true)) {
-                $errors[] = $label.': choose cash, bank, or UPI.';
-                $valid = false;
-            }
-
-            if ($party === 'vendor') {
-                if (!$vendorId) {
-                    $errors[] = $label.': choose a vendor.';
-                    $valid = false;
-                }
-
-                $userId = null;
-            } elseif ($party === 'user') {
-                if (!$userId || !isset($roster[(int) $userId])) {
-                    $errors[] = $label.': choose a person who is on manpower.';
-                    $valid = false;
-                }
-
-                $vendorId = null;
-            } else {
-                $errors[] = $label.': choose a vendor or a person.';
-                $valid = false;
-            }
-
-            if (!$valid) {
-                continue;
-            }
-
-            $rows[] = [
-                'party_type' => $party,
-                'vendor_id' => $vendorId ? (int) $vendorId : null,
-                'user_id' => $userId ? (int) $userId : null,
-                'amount' => $value,
-                'paid_on' => $date,
-                'mode' => $mode,
-                'reference' => $reference !== '' ? $reference : null,
-                'remarks' => $remarks !== '' ? $remarks : null,
-            ];
-        }
-
-        return $rows;
-    }
-
     private function people(Planning $planning)
     {
         $assigned = $planning->manpower()->pluck('user_id');
@@ -472,38 +358,6 @@ class PlanningController extends Controller
         ])->all();
     }
 
-    private function advanceRows(Planning $planning): array
-    {
-        if (old('_method') !== null) {
-            $posted = old('advances', []);
-
-            if (!is_array($posted)) {
-                return [];
-            }
-
-            $rows = array_values($posted);
-            usort($rows, function (array $a, array $b): int {
-                $left = (string) ($a['paid_on'] ?? '');
-                $right = (string) ($b['paid_on'] ?? '');
-
-                return $right <=> $left;
-            });
-
-            return $rows;
-        }
-
-        return $planning->advances->map(fn (PlanningAdvance $row) => [
-            'party_type' => $row->party_type,
-            'vendor_id' => $row->vendor_id,
-            'user_id' => $row->user_id,
-            'amount' => $this->numberInput($row->amount),
-            'paid_on' => $row->paid_on?->format('Y-m-d'),
-            'mode' => $row->mode,
-            'reference' => $row->reference,
-            'remarks' => $row->remarks,
-        ])->all();
-    }
-
     private function numberInput(mixed $value): string
     {
         if ($value === null || $value === '') {
@@ -532,7 +386,7 @@ class PlanningController extends Controller
     {
         $tab = (string) $request->input('return_tab', 'items');
 
-        return in_array($tab, ['items', 'manpower', 'advances', 'summary'], true) ? $tab : 'items';
+        return in_array($tab, ['items', 'manpower', 'summary'], true) ? $tab : 'items';
     }
 
     private function estimateOrAbort(string $id): Estimate
