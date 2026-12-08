@@ -45,16 +45,16 @@
     <h2 class="sectionTitle">Rates</h2>
     <div class="fieldGrid">
         <label class="field">
+            <span>B2V rate</span>
+            <input type="text" name="b2v_rate" value="{{ old('b2v_rate', $item->b2v_rate) }}" inputmode="decimal">
+        </label>
+        <label class="field">
             <span>B2B rate</span>
             <input type="text" name="b2b_rate" value="{{ old('b2b_rate', $item->b2b_rate) }}" inputmode="decimal">
         </label>
         <label class="field">
             <span>D2C rate</span>
             <input type="text" name="d2c_rate" value="{{ old('d2c_rate', $item->d2c_rate) }}" inputmode="decimal">
-        </label>
-        <label class="field">
-            <span>B2V rate</span>
-            <input type="text" name="b2v_rate" value="{{ old('b2v_rate', $item->b2v_rate) }}" inputmode="decimal">
         </label>
     </div>
 </form>
