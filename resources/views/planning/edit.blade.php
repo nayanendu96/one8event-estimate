@@ -52,6 +52,7 @@
         <button type="button" data-planning-tab="items" aria-selected="false">Items</button>
         <button type="button" data-planning-tab="manpower" aria-selected="false">Manpower</button>
         <button type="button" data-planning-tab="summary" aria-selected="false">Summary</button>
+        <button type="button" data-planning-tab="changes" aria-selected="false">Changes</button>
     </nav>
 
     <div data-planning-panel="items">
@@ -345,6 +346,37 @@
         @if ($summary['removed_assigned'] > 0)
             <p class="muted">Lines removed from the quotation stay on Items with their vendor and cost, and are left out of this summary.</p>
         @endif
+    </div>
+
+    <div data-planning-panel="changes" hidden>
+        <p class="lead">Everyone who can open this plan sees who changed a value, and what it changed from and to. Recording starts when this plan is saved.</p>
+        @php $changeGroups = $planning->changeGroups(); @endphp
+        @forelse ($changeGroups as $entries)
+            @php $change = $entries->first(); @endphp
+            <h2 class="sectionTitle">{{ $change->user_name ?: ($change->user->name ?? 'Someone') }} · {{ $change->created_at->timezone('Asia/Kolkata')->format('d M Y, h:i A') }}</h2>
+            <div class="tableWrap">
+                <table class="data">
+                    <thead>
+                        <tr>
+                            <th>What</th>
+                            <th>From</th>
+                            <th>To</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach ($entries->reverse() as $entry)
+                            <tr>
+                                <td>{{ $entry->subject }} · {{ $entry->field }}</td>
+                                <td style="white-space: pre-wrap">{{ $entry->from_value ?? '—' }}</td>
+                                <td style="white-space: pre-wrap">{{ $entry->to_value ?? '—' }}</td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            </div>
+        @empty
+            <p class="empty">No changes yet. The first save starts this log.</p>
+        @endforelse
     </div>
 
     <div class="formActions">

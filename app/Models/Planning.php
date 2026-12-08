@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Collection;
 
 class Planning extends Model
 {
@@ -42,5 +43,19 @@ class Planning extends Model
     public function advances(): HasMany
     {
         return $this->hasMany(PlanningAdvance::class)->orderByDesc('paid_on')->orderByDesc('id');
+    }
+
+    public function changes(): HasMany
+    {
+        return $this->hasMany(PlanningChange::class)->orderByDesc('id');
+    }
+
+    public function changeGroups(): Collection
+    {
+        $changes = $this->relationLoaded('changes')
+            ? $this->getRelation('changes')
+            : $this->changes()->get();
+
+        return $changes->groupBy('batch');
     }
 }
