@@ -93,11 +93,10 @@ class DashboardController extends Controller
 
         $money = fn ($amount) => '₹'.number_format((float) $amount, 0, '.', ',');
         $listUrl = function (string $tab, array $extra = []) use ($user) {
-            if ($user->isManager()) {
-                return route('estimates.manager');
-            }
-
-            return route('estimates.index', array_merge(['tab' => $tab], $extra));
+            return route(
+                $user->isManager() ? 'estimates.manager' : 'estimates.index',
+                array_merge(['tab' => $tab], $extra)
+            );
         };
 
         $sum = fn (array $set) => array_sum(array_column($set, 'total'));
@@ -227,6 +226,7 @@ class DashboardController extends Controller
             'canPlanning' => $canPlanning,
             'canCreate' => $user->allows('estimates.create'),
             'listUrl' => $listUrl('open'),
+            'upcomingUrl' => $listUrl('accepted', ['range' => 'upcoming']),
             'hasQuotations' => $rows !== [],
         ]);
     }
