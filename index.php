@@ -1,5 +1,4 @@
 <?php
-require_once __DIR__ . '/v2_gate.php';
 require_once __DIR__ . '/api/db.php';
 require_once __DIR__ . '/api/auth.php';
 require_once __DIR__ . '/api/estimate_sanitize.php';
@@ -179,7 +178,7 @@ function renderEstimateGroup(array $categories, $isManager = false)
 <meta name="viewport" content="width=device-width, initial-scale=0.666667, maximum-scale=0.666667, user-scalable=0">
 <meta name="viewport" content="width=device-width">
 
-<link href="css/style.css?v=10" rel="stylesheet" type="text/css" />
+<link href="css/style.css?v=8" rel="stylesheet" type="text/css" />
 <link href="css/print.css" rel="stylesheet" media="print" />
 <style media="print">
   .frmTable table {
@@ -207,7 +206,7 @@ function renderEstimateGroup(array $categories, $isManager = false)
     var estimateUpdatedAt = <?php echo json_encode($estimateUpdatedAt, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT); ?>;
     var estimateEditToken = <?php echo json_encode($editTokenFromUrl, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT); ?>;
 </script>
-<script src="js/estimate.js?v=14" defer></script>
+<script src="js/estimate.js?v=13" defer></script>
 
 </head>
 <body<?php

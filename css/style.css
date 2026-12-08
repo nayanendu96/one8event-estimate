@@ -631,15 +631,10 @@ span.tclr02 {
   font-size: 14px;
 }
 .frmTable thead tr th {
-  position: sticky;
-  top: 0;
-  z-index: 4;
   border-top:0;
   background: #ff5400;
-  background-color: #ff5400;
   font-size: 15px;
   font-weight: 700;
-  box-shadow: inset 0 -1px 0 #000;
 }
 .frmTable tbody.estimate-group > tr:first-child th {
   font-weight: 700;
@@ -747,150 +742,6 @@ tr.add-row-tr.is-drop-target td {
 .categorySelect option {
     color: #ff5400;
 }
-.categoryCombo {
-    position: relative;
-    flex: 1;
-    min-width: 0;
-}
-.categoryCombo .categorySelectNative {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    margin: -1px;
-    padding: 0;
-    border: 0;
-    overflow: hidden;
-    clip: rect(0, 0, 0, 0);
-    white-space: nowrap;
-    opacity: 0;
-    pointer-events: none;
-    flex: none;
-}
-.categoryComboBtn {
-    display: block;
-    width: 100%;
-    box-sizing: border-box;
-    text-align: left;
-    background: #544f4f;
-    border: 0;
-    padding: 2px 22px 2px 6px;
-    border-radius: 4px;
-    font-size: 16px;
-    font-weight: 700;
-    font-family: inherit;
-    line-height: 1.3;
-    color: #ff5400;
-    cursor: pointer;
-    position: relative;
-}
-.categoryComboBtn.is-placeholder {
-    color: #ff5400;
-}
-.categoryComboBtn::after {
-    content: '';
-    position: absolute;
-    right: 8px;
-    top: 50%;
-    margin-top: -2px;
-    border: 4px solid transparent;
-    border-top-color: #ff5400;
-}
-.categoryCombo.is-open .categoryComboBtn::after {
-    margin-top: -6px;
-    border-top-color: transparent;
-    border-bottom-color: #ff5400;
-}
-.categoryComboBtn:focus {
-    outline: 2px solid #ff5400;
-    outline-offset: 1px;
-}
-.categoryComboBtn:disabled {
-    cursor: not-allowed;
-}
-.categoryComboPanel {
-    position: fixed;
-    z-index: 80;
-    box-sizing: border-box;
-    background: #ffffff;
-    border: 1px solid #c8c8c8;
-    border-radius: 4px;
-    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.18);
-    padding: 6px;
-}
-.categoryComboPanel:not([hidden]) {
-    display: flex;
-    flex-direction: column;
-    min-height: 0;
-}
-.categoryComboPanel[hidden] {
-    display: none !important;
-}
-.categoryComboSearch {
-    width: 100%;
-    box-sizing: border-box;
-    flex: 0 0 auto;
-    border: 1px solid #cccccc;
-    border-radius: 3px;
-    padding: 6px 8px;
-    margin: 0 0 6px;
-    font-size: 14px;
-    font-family: inherit;
-    color: #222222;
-    background: #ffffff;
-}
-.categoryComboSearch:focus {
-    outline: 2px solid #ff5400;
-    border-color: #ff5400;
-}
-.categoryComboList {
-    overflow-y: auto;
-    min-height: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-}
-.categoryComboOption {
-    display: block;
-    width: 100%;
-    box-sizing: border-box;
-    text-align: left;
-    border: 0;
-    background: #ffffff;
-    color: #222222;
-    padding: 7px 8px;
-    font-size: 14px;
-    font-family: inherit;
-    font-weight: 600;
-    cursor: pointer;
-    border-radius: 3px;
-}
-.categoryComboOption mark {
-    background: #ffe08a;
-    color: inherit;
-    padding: 0;
-}
-.categoryComboOption.is-active,
-.categoryComboOption:hover {
-    background: #dceafe;
-}
-.categoryComboOption.is-selected {
-    color: #ff5400;
-}
-.categoryComboEmpty {
-    padding: 8px;
-    color: #666666;
-    font-size: 13px;
-}
-body.estimate-locked .categoryComboBtn,
-body.estimate-spectator .categoryComboBtn {
-    opacity: 0.85;
-    cursor: not-allowed;
-}
-@media print {
-    .categoryComboPanel {
-        display: none !important;
-    }
-}
 .frmTable tbody tr td {
   padding: 4px 5px;
 }
@@ -940,9 +791,9 @@ body.estimate-spectator .categoryComboBtn {
 .frmTable thead .removeDayBtn {
   display: inline-block;
   margin-left: 6px;
-  font-size: 11px;
   color: #0066ff;
   cursor: pointer;
+  font-size: 11px;
   font-weight: bold;
   text-transform: none;
 }
@@ -1199,7 +1050,6 @@ th.amount-value.estimate-grand-total {
   }
 
   .frmTable thead tr th {
-    position: static;
     background-color: #ff5400 !important;
     background-image: linear-gradient(#ff5400, #ff5400) !important;
     -webkit-box-shadow: inset 0 0 0 9999px #ff5400 !important;
