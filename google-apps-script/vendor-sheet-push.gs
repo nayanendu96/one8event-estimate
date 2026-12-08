@@ -1,4 +1,4 @@
-var ENDPOINT = 'https://one8event.com/estimate/v2/vendors/sheet-hook';
+var ENDPOINT = 'https://one8event.com/estimate/vendors/sheet-hook';
 
 function syncVendors() {
   var sheet = SpreadsheetApp.getActive().getSheetByName('Form responses 1');
