@@ -1,18 +1,13 @@
-@extends('layouts.admin')
+@extends(request()->hasHeader('X-Panel') ? 'layouts.panel' : 'layouts.form')
 
 @section('title', $party->exists ? 'Edit party' : 'Add party')
+@section('panelTitle', $party->exists ? 'Edit party' : 'Add party')
+@section('panelSub', $party->exists ? $party->business_name : 'Business, GST details and contact people')
+@section('backUrl', route('parties.index'))
+@section('backLabel', 'Parties')
 
-@section('content')
-<div class="pageHead">
-    <h1>{{ $party->exists ? 'Edit party' : 'Add party' }}</h1>
-    <a class="btn" href="{{ route('parties.index') }}">Back</a>
-</div>
-
-@if ($errors->any())
-    <p class="formError">Fix the highlighted fields.</p>
-@endif
-
-<form class="formCard" method="post" action="{{ $party->exists ? route('parties.update', $party) : route('parties.store') }}">
+@section('formBody')
+<form id="recordForm" class="formCard" method="post" action="{{ $party->exists ? route('parties.update', $party) : route('parties.store') }}">
     @csrf
     @if ($party->exists)
         @method('patch')
@@ -65,8 +60,8 @@
 
     <div class="sectionHead">
         <h2 class="sectionTitle">Contact persons</h2>
-        <button class="iconBtn" type="button" id="addContact" aria-label="Add contact">
-            <i class="fa-solid fa-plus"></i>
+        <button class="btn secondary small" type="button" id="addContact" aria-label="Add contact">
+            <i class="fa-solid fa-plus"></i> Add contact
         </button>
     </div>
     <div class="contactList" id="contactList">
@@ -82,15 +77,33 @@
                     <input type="text" name="contacts[{{ $index }}][phone]" value="{{ $contact['phone'] }}">
                     @error('contacts.'.$index.'.phone') <span class="formError">{{ $message }}</span> @enderror
                 </label>
-                <button class="btn contactRemove" type="button">Remove</button>
+                <button class="btn secondary contactRemove" type="button">Remove</button>
             </div>
         @endforeach
     </div>
 
-    <div class="formActions">
-        <button class="btn" type="submit">Save party</button>
-    </div>
+    @if ($party->exists)
+        @include('partials.history', ['record' => $party, 'noun' => 'Party'])
+    @endif
 </form>
+@endsection
+
+@section('formFooter')
+    @php
+        $canSaveParty = $party->exists ? auth()->user()->allows('parties.update') : auth()->user()->allows('parties.add');
+        $canDeleteParty = $party->exists && auth()->user()->allows('parties.delete');
+    @endphp
+    @if ($canDeleteParty)
+        <button class="btn danger" type="submit" form="recordDeleteForm" data-confirm="Delete {{ $party->business_name }}?">Delete</button>
+    @endif
+    <span class="spacer"></span>
+    <a class="btn secondary" href="{{ route('parties.index') }}" data-panel-close>Cancel</a>
+    @if ($canSaveParty)
+        <button class="btn" type="submit" form="recordForm">{{ $party->exists ? 'Save changes' : 'Add party' }}</button>
+    @endif
+    @if ($canDeleteParty)
+        <form id="recordDeleteForm" method="post" action="{{ route('parties.destroy', $party) }}">@csrf</form>
+    @endif
 @endsection
 
 @push('scripts')

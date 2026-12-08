@@ -1,15 +1,14 @@
-<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
-<html xmlns="http://www.w3.org/1999/xhtml">
-<head>
-<meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
-<meta name="csrf-token" content="{{ csrf_token() }}">
+@extends('layouts.admin')
 
-<title>Quotation by WOAN EIGHT EVENT</title>
-<meta name="HandheldFriendly" content="true">
-<meta name="viewport" content="width=device-width, initial-scale=0.666667, maximum-scale=0.666667, user-scalable=0">
-<meta name="viewport" content="width=device-width">
+@section('title', 'Quotation by WOAN EIGHT EVENT')
+@section('doctype')<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">@endsection
+@section('mainClass', 'paperMain')
+@if ($bodyClass !== '')
+    @section('bodyClass', $bodyClass)
+@endif
 
-<link href="css/style.css?v=12" rel="stylesheet" type="text/css" />
+@push('head')
+<link href="css/style.css?v=14" rel="stylesheet" type="text/css" />
 <link href="css/print.css" rel="stylesheet" media="print" />
 <style media="print">
   .frmTable table {
@@ -64,102 +63,12 @@
         };
     })();
 </script>
-<script src="js/estimate.js?v=14" defer></script>
-<style>
-    .appTopbar {
-        position: fixed;
-        top: 0;
-        left: 0;
-        right: 0;
-        z-index: 40;
-        display: flex;
-        align-items: center;
-        gap: 20px;
-        height: 56px;
-        padding: 0 20px;
-        border-bottom: 3px solid #ff5400;
-        background: #fff;
-        font: 14px/1.45 Arial, Helvetica, sans-serif;
-        color: #2a211c;
-    }
-    .appTopbar .brand {
-        font-weight: 700;
-        text-decoration: none;
-        color: #e04800;
-    }
-    .appTopbar .topnav {
-        display: flex;
-        align-items: center;
-        gap: 10px;
-        flex: 1;
-    }
-    .appTopbar .topnav a {
-        text-decoration: none;
-        font-weight: 650;
-        color: #2a211c;
-        padding-bottom: 2px;
-    }
-    .appTopbar .topnav a.is-current {
-        border-bottom: 2px solid #ff5400;
-        color: #e04800;
-    }
-    .appTopbar .sectionDot { color: #f0b79a; }
-    .appTopbar .topuser {
-        display: flex;
-        align-items: center;
-        gap: 12px;
-    }
-    .appTopbar .topuser button {
-        border: 1px solid #e4d5cb;
-        background: #fff;
-        color: #2a211c;
-        border-radius: 4px;
-        padding: 6px 12px;
-        cursor: pointer;
-        font: inherit;
-    }
-    @media screen {
-        body { padding-top: 56px; }
-    }
-</style>
-</head>
-<body @if($bodyClass !== '') class="{{ $bodyClass }}" @endif>
-@php
-    $account = auth()->user();
-    $canUsers = $account->allows('users.manage');
-    $canItems = $account->allows('items.manage');
-    $canParties = $account->allows('parties.manage');
-    $canVendors = $account->allows('vendors.manage');
-    $canMaster = $canUsers || $canItems || $canParties || $canVendors;
-    $canEstimateList = $account->allows('estimates.list');
-    $canEstimateCreate = $account->allows('estimates.create');
-    $canEstimate = $canEstimateList || $canEstimateCreate;
-    $estimateUrl = $canEstimateList
-        ? ($account->isManager() ? route('estimates.manager') : route('estimates.index'))
-        : route('estimate.editor');
-    $masterUrl = $canUsers ? route('users.index') : ($canItems ? route('items.index') : ($canParties ? route('parties.index') : route('vendors.index')));
-@endphp
-<div class="appTopbar no-print">
-    <a class="brand" href="{{ route('home') }}">Woan Eight Event</a>
-    <nav class="topnav" aria-label="Sections">
-        @if ($canMaster)
-            <a href="{{ $masterUrl }}">Master</a>
-        @endif
-        @if ($canMaster && $canEstimate)
-            <span class="sectionDot" aria-hidden="true">·</span>
-        @endif
-        @if ($canEstimate)
-            <a href="{{ $estimateUrl }}" class="is-current" aria-current="page">Transaction</a>
-        @endif
-    </nav>
-    <div class="topuser">
-        <span>{{ $account->name }}</span>
-        <form method="post" action="{{ route('logout') }}">
-            @csrf
-            <button type="submit">Log out</button>
-        </form>
-    </div>
-</div>
+<script src="js/estimate.js?v=18" defer></script>
+<script src="js/quotation-details.js?v=2" defer></script>
+<link href="css/quotation-shell.css?v=3" rel="stylesheet" type="text/css" />
+@endpush
+
+@section('content')
 @if ($isSpectator && !$estimateLocked && $estimateId !== '')
 <div class="estimateSpectatorBanner no-print">
     <span class="estimateSpectatorText">View only — changes here will not be saved. Live updates from the editor appear automatically.</span>
@@ -177,40 +86,14 @@
     This quotation is locked and cannot be edited.@if ($canLock && $canList) Unlock it from <a href="{{ $isManager ? url('/manager/estimates') : url('/estimates') }}">Quotations</a>.@endif
 </div>
 @endif
+@include('estimates.partials.quotation-bar', ['asView' => false])
+<div class="paperSheet">
 <header>
     <div class="page">
 
         <div class="hdRow">
             <div class="hdClm01">
                 <div class="quotationNumber" @if ($quotationNumber === '') hidden @endif>{{ $quotationNumber }}</div>
-                <div class="rateToggle no-print" role="group" aria-label="Rate type">
-                    <button type="button" class="rateToggleBtn" data-rate-mode="b2b">B2B</button>
-                    <button type="button" class="rateToggleBtn is-active" data-rate-mode="d2c">B2C</button>
-                </div>
-                <div class="estimateNav no-print">
-                    <button type="button" class="estimateIconBtn is-print estimatePrintBtn" title="Print" aria-label="Print"></button>
-                    @if ($canLock && $estimateId !== '' && !$estimateLocked)
-                    <form class="estimateIconForm" method="post" action="{{ url('/estimates/'.$estimateId.'/lock') }}" onsubmit="return confirm('Lock this quotation? It cannot be edited after locking.');">
-                        @csrf
-                        <input type="hidden" name="locked" value="1">
-                        <input type="hidden" name="redirect" value="editor">
-                        <button type="submit" class="estimateIconBtn is-lock" title="Lock">Lock</button>
-                    </form>
-                    @endif
-                    @if ($canVendor && $estimateId !== '')
-                    <button type="button" class="estimateActionBtn estimateCreateVendorBtn no-print">Create Vendor Requirement</button>
-                    @endif
-                    @if ($isAdmin)
-                    <button type="button" class="estimateActionBtn estimateCalculatorBtn no-print">Calculator</button>
-                    @endif
-                    @if ($canCreate)
-                    <a class="estimateActionBtn" href="{{ url('/estimate') }}">New quotation</a>
-                    @endif
-                    @if ($canList)
-                    <a class="estimateActionBtn" href="{{ $isManager ? url('/manager/estimates') : url('/estimates') }}">Quotations</a>
-                    @endif
-                </div>
-                <div class="estimateSaveStatus is-hidden no-print" role="status" aria-live="polite" aria-hidden="true"></div>
             </div>
             <div class="hdClm02">
                 {!! $brandHtml !!}
@@ -385,6 +268,7 @@
     </div>
     </div>
 </footer>
+</div>
 
 @if ($isAdmin)
 <div class="estimateCalculatorModal no-print is-hidden" id="estimateCalculatorModal" role="dialog" aria-modal="true" aria-labelledby="estimateCalculatorTitle" aria-hidden="true">
@@ -475,5 +359,4 @@
     });
 </script>
 @endif
-</body>
-</html>
+@endsection

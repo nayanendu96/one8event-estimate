@@ -384,10 +384,12 @@ class EstimateApiController extends Controller
         $like = '%'.$query.'%';
         $rateMode = strtolower(trim((string) $request->query('mode', '')));
         $stmt = $conn->prepare(
-            'SELECT id, item_name, unit, b2b_rate, d2c_rate, b2v_rate
-             FROM estimate_item
-             WHERE item_name LIKE ? AND is_hidden = 0
-             ORDER BY item_name ASC
+            'SELECT i.id, i.item_name, i.unit, i.b2b_rate, i.d2c_rate, i.b2v_rate,
+                    i.category_id, c.name AS category_name
+             FROM estimate_item i
+             LEFT JOIN estimate_category c ON c.id = i.category_id
+             WHERE i.item_name LIKE ? AND i.is_hidden = 0
+             ORDER BY i.item_name ASC
              LIMIT 15'
         );
 
@@ -408,6 +410,8 @@ class EstimateApiController extends Controller
                 'item_name' => $row['item_name'],
                 'unit' => $row['unit'],
                 'b2v_rate' => (string) ($row['b2v_rate'] ?? ''),
+                'category_id' => $row['category_id'] !== null ? (int) $row['category_id'] : null,
+                'category_name' => (string) ($row['category_name'] ?? ''),
             ];
 
             if ($rateMode === 'b2v') {
@@ -466,11 +470,13 @@ class EstimateApiController extends Controller
         $stmt->execute();
         $updated = $stmt->affected_rows > 0;
         $stmt->close();
+        $updatedAt = $this->currentUpdatedAt($conn, $id);
         $conn->close();
 
         return response()->json([
             'success' => true,
             'updated' => $updated,
+            'updated_at' => $updatedAt,
             'phone' => $phone,
         ]);
     }
@@ -569,11 +575,13 @@ class EstimateApiController extends Controller
         $stmt->execute();
         $updated = $stmt->affected_rows > 0;
         $stmt->close();
+        $updatedAt = $this->currentUpdatedAt($conn, $id);
         $conn->close();
 
         return response()->json([
             'success' => true,
             'updated' => $updated,
+            'updated_at' => $updatedAt,
             'field' => $field,
             'value' => $value,
         ]);
@@ -615,14 +623,33 @@ class EstimateApiController extends Controller
         $stmt->execute();
         $updated = $stmt->affected_rows > 0;
         $stmt->close();
+        $updatedAt = $this->currentUpdatedAt($conn, $id);
         $conn->close();
 
         return response()->json([
             'success' => true,
             'updated' => $updated,
+            'updated_at' => $updatedAt,
             'status' => $status,
             'label' => estimate_workflow_status_label($status),
         ]);
+    }
+
+    private function currentUpdatedAt($conn, string $id): string
+    {
+        $stmt = $conn->prepare('SELECT updated_at FROM estimates WHERE id = ? AND is_deleted = 0');
+
+        if (!$stmt) {
+            return '';
+        }
+
+        $stmt->bind_param('s', $id);
+        $stmt->execute();
+        $result = $stmt->get_result();
+        $row = $result ? $result->fetch_assoc() : null;
+        $stmt->close();
+
+        return $row ? estimate_normalize_updated_at($row['updated_at']) : '';
     }
 
     private function hidesRates(): bool

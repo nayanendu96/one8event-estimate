@@ -47,3 +47,11 @@ Homestead.yaml
 /.phpunit.cache
 Homestead.json
 Homestead.yaml
+
+# Google OAuth client secret downloads
+client_secret_*.json
+
+# Google Sheets service account key
+/storage/app/google-service-account.json
+/storage/app/google-sheets-oauth.json
+/storage/app/vendor-sheet-import.csv

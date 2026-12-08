@@ -1,8 +1,12 @@
-@extends('layouts.admin')
+@extends(request()->hasHeader('X-Panel') ? 'layouts.panel' : 'layouts.form')
 
 @section('title', $user->exists ? 'Edit person' : 'Add person')
+@section('panelTitle', $user->exists ? 'Edit person' : 'Add person')
+@section('panelSub', $user->exists ? $user->name : 'Login, driver and labour details')
+@section('backUrl', route('users.index'))
+@section('backLabel', 'Team')
 
-@section('content')
+@section('formBody')
 @php
     $submitted = old('person_form') !== null;
     $loginOn = $submitted ? (bool) old('has_login') : (bool) $user->has_login;
@@ -13,16 +17,7 @@
     $labour = $user->labourProfile;
 @endphp
 
-<div class="pageHead">
-    <h1>{{ $user->exists ? 'Edit person' : 'Add person' }}</h1>
-    <a class="btn" href="{{ route('users.index') }}">Back</a>
-</div>
-
-@if ($errors->any())
-    <p class="formError">Fix the highlighted fields.</p>
-@endif
-
-<form class="formCard" method="post" action="{{ $user->exists ? route('users.update', $user) : route('users.store') }}" enctype="multipart/form-data">
+<form id="recordForm" class="formCard" method="post" action="{{ $user->exists ? route('users.update', $user) : route('users.store') }}" enctype="multipart/form-data">
     @csrf
     @if ($user->exists)
         @method('patch')
@@ -91,6 +86,12 @@
                 @error('password') <span class="formError">{{ $message }}</span> @enderror
             </label>
         </div>
+        <label class="field">
+            <span>Organization email (Google sign-in)</span>
+            <input type="email" name="email" value="{{ old('email', $user->email) }}" autocomplete="off" placeholder="name@yourcompany.com">
+            <span>{{ \App\Support\GoogleLogin::enabled() ? 'Required. This person signs in with Google using this email.' : 'Optional if a username and password are set. They can sign in with Google using this email.' }}</span>
+            @error('email') <span class="formError">{{ $message }}</span> @enderror
+        </label>
         <label class="field">
             <span>Role</span>
             <select name="role">
@@ -211,10 +212,22 @@
         </div>
     </section>
 
-    <div class="formActions">
-        <button class="btn" type="submit">Save person</button>
-    </div>
+    @if ($user->exists)
+        @include('partials.history', ['record' => $user, 'noun' => 'Person'])
+    @endif
 </form>
+@endsection
+
+@section('formFooter')
+    @if ($user->exists && $user->has_login && $user->is_active && auth()->id() !== $user->id && auth()->user()->isAdmin() && !session()->has('impersonator_id'))
+        <form method="post" action="{{ route('users.impersonate', $user) }}">
+            @csrf
+            <button class="btn secondary" type="submit" data-confirm="Sign in as {{ $user->name }}?">Log in as {{ $user->name }}</button>
+        </form>
+    @endif
+    <span class="spacer"></span>
+    <a class="btn secondary" href="{{ route('users.index') }}" data-panel-close>Cancel</a>
+    <button class="btn" type="submit" form="recordForm">{{ $user->exists ? 'Save changes' : 'Add person' }}</button>
 @endsection
 
 @push('scripts')

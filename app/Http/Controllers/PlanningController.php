@@ -4,16 +4,17 @@ namespace App\Http\Controllers;
 
 use App\Models\Estimate;
 use App\Models\Planning;
-use App\Models\PlanningAdvance;
 use App\Models\PlanningManpower;
 use App\Models\User;
 use App\Models\Vendor;
 use App\Services\EstimateBridge;
+use App\Services\PlanningChangeLog;
 use App\Services\PlanningSheet;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\Rule;
 
 class PlanningController extends Controller
 {
@@ -22,8 +23,18 @@ class PlanningController extends Controller
         EstimateBridge::boot();
     }
 
-    public function index()
+    public function index(Request $request)
     {
+        $filter = (string) $request->query('filter', 'new');
+
+        if ($filter === 'pending') {
+            $filter = 'new';
+        }
+
+        if (!in_array($filter, ['new', 'progress', 'completed'], true)) {
+            $filter = 'new';
+        }
+
         $estimates = Estimate::query()
             ->where('is_deleted', 0)
             ->where('workflow_status', 'accepted')
@@ -45,17 +56,26 @@ class PlanningController extends Controller
             ->keyBy('estimate_id');
 
         $rows = [];
+        $counts = ['new' => 0, 'progress' => 0, 'completed' => 0];
 
         foreach ($sorted as $estimate) {
+            $eventRaw = estimate_extract_event_date($estimate['data'] ?? '');
             $plan = $plans->get($estimate['id']);
+            $figures = $plan ? PlanningSheet::listFigures($plan) : null;
+            $stage = $this->stage($plan, $figures);
+            $counts[$stage]++;
             $rows[] = [
                 'id' => $estimate['id'],
                 'company' => $this->companyName($estimate),
-                'event' => estimate_format_event_date(estimate_extract_event_date($estimate['data'] ?? '')),
+                'event' => estimate_format_event_date($eventRaw),
+                'event_ymd' => estimate_parse_event_date_ymd($eventRaw),
                 'plan' => $plan,
-                'figures' => $plan ? PlanningSheet::listFigures($plan) : null,
+                'figures' => $figures,
+                'stage' => $stage,
             ];
         }
+
+        $rows = array_values(array_filter($rows, fn (array $row) => $row['stage'] === $filter));
 
         $keptPlans = Planning::query()
             ->with(['lines', 'advances'])
@@ -85,7 +105,9 @@ class PlanningController extends Controller
 
         return view('planning.index', [
             'rows' => $rows,
-            'kept' => $kept,
+            'kept' => $filter === 'completed' ? $kept : [],
+            'filter' => $filter,
+            'counts' => $counts,
         ]);
     }
 
@@ -107,6 +129,52 @@ class PlanningController extends Controller
         return redirect()->route('planning.show', $planning);
     }
 
+    public function complete(string $id)
+    {
+        $estimate = $this->estimateOrAbort($id);
+
+        if (estimate_workflow_status_normalize((string) $estimate->workflow_status) !== 'accepted') {
+            return redirect()
+                ->route('planning.index', ['filter' => 'new'])
+                ->withErrors(['access' => 'Only an accepted quotation can be marked complete.']);
+        }
+
+        $planning = Planning::query()->firstOrCreate(
+            ['estimate_id' => $estimate->id],
+            ['company_name' => $estimate->company_name]
+        );
+        $wasComplete = (bool) $planning->marked_complete;
+        $startedAsNew = $planning->wasRecentlyCreated;
+        $planning->marked_complete = true;
+        $planning->save();
+
+        if (!$wasComplete) {
+            PlanningChangeLog::write(
+                $planning,
+                PlanningChangeLog::status($startedAsNew ? 'Not started' : 'In progress', 'Completed')
+            );
+        }
+
+        return redirect()
+            ->route('planning.index', ['filter' => 'completed'])
+            ->with('status', $this->companyName($this->estimateArray($estimate)).' marked complete.');
+    }
+
+    public function reopen(Planning $planning)
+    {
+        $wasComplete = (bool) $planning->marked_complete;
+        $planning->marked_complete = false;
+        $planning->save();
+
+        if ($wasComplete) {
+            PlanningChangeLog::write($planning, PlanningChangeLog::status('Completed', 'In progress'));
+        }
+
+        return redirect()
+            ->route('planning.index', ['filter' => 'progress'])
+            ->with('status', ($planning->company_name ?: 'Quotation').' moved back to in progress.');
+    }
+
     public function show(Planning $planning)
     {
         $estimate = $this->estimateOrAbort($planning->estimate_id);
@@ -118,22 +186,22 @@ class PlanningController extends Controller
             'manpower.user',
             'advances.vendor',
             'advances.user',
+            'changes.user',
         ]);
 
         $row = $this->estimateArray($estimate);
         $tab = session('tab', 'items');
 
-        if (!in_array($tab, ['items', 'manpower', 'advances', 'summary'], true)) {
+        if (!in_array($tab, ['items', 'manpower', 'summary', 'changes'], true)) {
             $tab = 'items';
         }
 
         return view('planning.edit', [
             'planning' => $planning,
             'groups' => $this->groups($planning),
-            'vendors' => Vendor::query()->orderBy('name')->get(),
+            'vendors' => Vendor::query()->where('is_global', false)->orderBy('name')->get(),
             'people' => $this->people($planning),
             'manpowerRows' => $this->manpowerRows($planning),
-            'advanceRows' => $this->advanceRows($planning),
             'summary' => PlanningSheet::summarize($planning, $data, auth()->user()->allows('estimates.rates')),
             'accepted' => estimate_workflow_status_normalize((string) $estimate->workflow_status) === 'accepted',
             'company' => $this->companyName($row),
@@ -150,7 +218,7 @@ class PlanningController extends Controller
         $validator = Validator::make($request->all(), [
             'notes' => ['nullable', 'string', 'max:2000'],
             'lines' => ['nullable', 'array'],
-            'lines.*.vendor_id' => ['nullable', 'integer', 'exists:vendors,id'],
+            'lines.*.vendor_id' => ['nullable', 'integer', Rule::exists('vendors', 'id')->where(fn ($query) => $query->where('is_global', false))],
             'lines.*.agreed_rate' => ['nullable', 'numeric', 'min:0'],
             'lines.*.gst_rate' => ['nullable', 'numeric', 'min:0', 'max:100'],
             'manpower' => ['nullable', 'array'],
@@ -158,15 +226,6 @@ class PlanningController extends Controller
             'manpower.*.role' => ['nullable', 'in:labour,driver'],
             'manpower.*.days' => ['nullable', 'numeric', 'min:0'],
             'manpower.*.rate' => ['nullable', 'numeric', 'min:0'],
-            'advances' => ['nullable', 'array'],
-            'advances.*.party_type' => ['nullable', 'in:vendor,user'],
-            'advances.*.vendor_id' => ['nullable', 'integer', 'exists:vendors,id'],
-            'advances.*.user_id' => ['nullable', 'integer', 'exists:users,id'],
-            'advances.*.amount' => ['nullable', 'numeric', 'min:0'],
-            'advances.*.paid_on' => ['nullable', 'date'],
-            'advances.*.mode' => ['nullable', 'in:cash,bank,upi'],
-            'advances.*.reference' => ['nullable', 'string', 'max:120'],
-            'advances.*.remarks' => ['nullable', 'string', 'max:500'],
         ], [], [
             'lines.*.vendor_id' => 'vendor',
             'lines.*.agreed_rate' => 'agreed rate',
@@ -175,11 +234,6 @@ class PlanningController extends Controller
             'manpower.*.role' => 'role',
             'manpower.*.days' => 'days',
             'manpower.*.rate' => 'daily rate',
-            'advances.*.amount' => 'advance amount',
-            'advances.*.paid_on' => 'advance date',
-            'advances.*.mode' => 'payment mode',
-            'advances.*.vendor_id' => 'vendor',
-            'advances.*.user_id' => 'person',
         ]);
 
         if ($validator->fails()) {
@@ -187,14 +241,15 @@ class PlanningController extends Controller
         }
 
         $errors = [];
-        $manpower = $this->manpowerPayload($request, $this->people($planning)->keyBy('id'), $errors);
-        $advances = $this->advancePayload($request, $manpower, $errors);
+        $people = $this->people($planning)->keyBy('id');
+        $manpower = $this->manpowerPayload($request, $people, $errors);
 
         if ($errors !== []) {
             return $this->back($planning, $tab, $errors);
         }
 
-        DB::transaction(function () use ($request, $planning, $manpower, $advances) {
+        DB::transaction(function () use ($request, $planning, $manpower, $people) {
+            $entries = PlanningChangeLog::entries($planning, $request, $manpower, $people);
             $notes = trim((string) $request->input('notes', ''));
             $planning->notes = $notes === '' ? null : $notes;
             $planning->save();
@@ -205,12 +260,7 @@ class PlanningController extends Controller
                 $planning->manpower()->create($row);
             }
 
-            $planning->advances()->delete();
-
-            foreach ($advances as $row) {
-                $row['created_by'] = $request->user()->id;
-                $planning->advances()->create($row);
-            }
+            PlanningChangeLog::write($planning, $entries);
         });
 
         return redirect()
@@ -309,92 +359,6 @@ class PlanningController extends Controller
         return $rows;
     }
 
-    private function advancePayload(Request $request, array $manpower, array &$errors): array
-    {
-        $roster = [];
-
-        foreach ($manpower as $row) {
-            $roster[$row['user_id']] = true;
-        }
-
-        $rows = [];
-
-        foreach ($request->input('advances', []) as $index => $row) {
-            if (!is_array($row)) {
-                continue;
-            }
-
-            $party = $row['party_type'] ?? '';
-            $vendorId = $row['vendor_id'] ?? null;
-            $userId = $row['user_id'] ?? null;
-            $amount = $row['amount'] ?? null;
-            $date = $row['paid_on'] ?? null;
-            $mode = $row['mode'] ?? null;
-            $reference = trim((string) ($row['reference'] ?? ''));
-            $remarks = trim((string) ($row['remarks'] ?? ''));
-            $touched = $amount !== null || $date !== null || $reference !== '' || $remarks !== '' || $vendorId || $userId;
-
-            if (!$touched) {
-                continue;
-            }
-
-            $label = 'Advance row '.((int) $index + 1);
-            $value = $amount === null ? 0.0 : round((float) $amount, 2);
-            $valid = true;
-
-            if ($value <= 0) {
-                $errors[] = $label.': enter an amount greater than zero.';
-                $valid = false;
-            }
-
-            if ($date === null) {
-                $errors[] = $label.': choose a date.';
-                $valid = false;
-            }
-
-            if (!in_array($mode, ['cash', 'bank', 'upi'], true)) {
-                $errors[] = $label.': choose cash, bank, or UPI.';
-                $valid = false;
-            }
-
-            if ($party === 'vendor') {
-                if (!$vendorId) {
-                    $errors[] = $label.': choose a vendor.';
-                    $valid = false;
-                }
-
-                $userId = null;
-            } elseif ($party === 'user') {
-                if (!$userId || !isset($roster[(int) $userId])) {
-                    $errors[] = $label.': choose a person who is on manpower.';
-                    $valid = false;
-                }
-
-                $vendorId = null;
-            } else {
-                $errors[] = $label.': choose a vendor or a person.';
-                $valid = false;
-            }
-
-            if (!$valid) {
-                continue;
-            }
-
-            $rows[] = [
-                'party_type' => $party,
-                'vendor_id' => $vendorId ? (int) $vendorId : null,
-                'user_id' => $userId ? (int) $userId : null,
-                'amount' => $value,
-                'paid_on' => $date,
-                'mode' => $mode,
-                'reference' => $reference !== '' ? $reference : null,
-                'remarks' => $remarks !== '' ? $remarks : null,
-            ];
-        }
-
-        return $rows;
-    }
-
     private function people(Planning $planning)
     {
         $assigned = $planning->manpower()->pluck('user_id');
@@ -447,26 +411,6 @@ class PlanningController extends Controller
         ])->all();
     }
 
-    private function advanceRows(Planning $planning): array
-    {
-        if (old('_method') !== null) {
-            $posted = old('advances', []);
-
-            return is_array($posted) ? array_values($posted) : [];
-        }
-
-        return $planning->advances->map(fn (PlanningAdvance $row) => [
-            'party_type' => $row->party_type,
-            'vendor_id' => $row->vendor_id,
-            'user_id' => $row->user_id,
-            'amount' => $this->numberInput($row->amount),
-            'paid_on' => $row->paid_on?->format('Y-m-d'),
-            'mode' => $row->mode,
-            'reference' => $row->reference,
-            'remarks' => $row->remarks,
-        ])->all();
-    }
-
     private function numberInput(mixed $value): string
     {
         if ($value === null || $value === '') {
@@ -495,7 +439,7 @@ class PlanningController extends Controller
     {
         $tab = (string) $request->input('return_tab', 'items');
 
-        return in_array($tab, ['items', 'manpower', 'advances', 'summary'], true) ? $tab : 'items';
+        return in_array($tab, ['items', 'manpower', 'summary', 'changes'], true) ? $tab : 'items';
     }
 
     private function estimateOrAbort(string $id): Estimate
@@ -537,6 +481,15 @@ class PlanningController extends Controller
         }
 
         return $row;
+    }
+
+    private function stage(?Planning $plan, ?array $figures): string
+    {
+        if ($figures && ($figures['planned'] ?? false)) {
+            return 'completed';
+        }
+
+        return $plan ? 'progress' : 'new';
     }
 
     private function companyName(array $estimate): string

@@ -10,7 +10,7 @@ Require all granted
 
     RewriteEngine On
 
-    RewriteBase /estimate/v2/
+    RewriteBase /estimate/
 
     # Handle Authorization Header
     RewriteCond %{HTTP:Authorization} .

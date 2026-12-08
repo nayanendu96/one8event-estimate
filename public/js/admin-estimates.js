@@ -7,7 +7,15 @@
     var acceptedCustomRange = document.querySelector('.acceptedCustomRange');
     var acceptedDateFrom = document.querySelector('.acceptedDateFrom');
     var acceptedDateTo = document.querySelector('.acceptedDateTo');
-    var acceptedRange = 'all';
+    var acceptedRange = normalizeAcceptedRange(cfg.range || 'all');
+    var partyFilter = document.querySelector('.partyFilter');
+    var partyInput = partyFilter ? partyFilter.querySelector('.partyFilterInput') : null;
+    var partyList = partyFilter ? partyFilter.querySelector('.partyFilterList') : null;
+    var partyClear = partyFilter ? partyFilter.querySelector('.partyFilterClear') : null;
+    var partyEmpty = document.querySelector('.partyFilterEmpty');
+    var partyExact = false;
+    var partyActiveIndex = -1;
+    var partyNames = partyChoices();
 
     function headers() {
         return {
@@ -48,15 +56,43 @@
         return sign + digits.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
     }
 
-    function monthBounds(offset) {
+    function todayDate() {
         var todayAttr = acceptedFilterBar ? acceptedFilterBar.getAttribute('data-today') : '';
-        var today = parseYmd(todayAttr) || new Date();
+
+        return parseYmd(todayAttr) || new Date();
+    }
+
+    function normalizeAcceptedRange(value) {
+        var allowed = {
+            all: true,
+            upcoming: true,
+            this_month: true,
+            previous_month: true,
+            custom: true
+        };
+
+        return allowed[value] ? value : 'all';
+    }
+
+    function monthBounds(offset) {
+        var today = todayDate();
         var start = new Date(today.getFullYear(), today.getMonth() + offset, 1);
         var end = new Date(today.getFullYear(), today.getMonth() + offset + 1, 0);
         return { from: formatYmd(start), to: formatYmd(end) };
     }
 
+    function upcomingBounds() {
+        var today = todayDate();
+        var end = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 30);
+
+        return { from: formatYmd(today), to: formatYmd(end) };
+    }
+
     function currentAcceptedRange() {
+        if (acceptedRange === 'upcoming') {
+            return upcomingBounds();
+        }
+
         if (acceptedRange === 'this_month') {
             return monthBounds(0);
         }
@@ -77,15 +113,88 @@
         return { from: '', to: '' };
     }
 
-    function applyAcceptedFilter() {
-        if (!acceptedFilterBar) {
-            return;
+    function setAcceptedRange(range, options) {
+        var next = normalizeAcceptedRange(range);
+        var syncUrl = !(options && options.syncUrl === false);
+
+        acceptedRange = next;
+
+        if (acceptedFilterBar) {
+            acceptedFilterBar.querySelectorAll('.acceptedFilterPill').forEach(function (item) {
+                var isActive = item.getAttribute('data-range') === next;
+                item.classList.toggle('is-active', isActive);
+                item.setAttribute('aria-pressed', isActive ? 'true' : 'false');
+            });
         }
 
-        var range = currentAcceptedRange();
-        var rows = document.querySelectorAll('.estimatesTable tbody tr');
+        if (acceptedCustomRange) {
+            acceptedCustomRange.hidden = next !== 'custom';
+        }
+
+        if (syncUrl && cfg.tab === 'accepted' && window.history && window.history.replaceState) {
+            var url = new URL(window.location.href);
+
+            if (next === 'all') {
+                url.searchParams.delete('range');
+            } else {
+                url.searchParams.set('range', next);
+            }
+
+            url.searchParams.set('tab', 'accepted');
+            window.history.replaceState({}, '', url.pathname + url.search);
+        }
+
+        applyQuotationFilters();
+    }
+
+    function partyChoices() {
+        var names = Array.isArray(cfg.parties) ? cfg.parties.slice() : [];
+        var seen = {};
+
+        names.forEach(function (name) {
+            seen[String(name).trim().toLowerCase()] = true;
+        });
+
+        document.querySelectorAll('.quotationRow').forEach(function (row) {
+            var name = (row.getAttribute('data-company') || '').trim();
+            var key = name.toLowerCase();
+            if (name && !seen[key]) {
+                seen[key] = true;
+                names.push(name);
+            }
+        });
+
+        names.sort(function (left, right) {
+            return left.localeCompare(right);
+        });
+
+        return names;
+    }
+
+    function partyQuery() {
+        return partyInput ? partyInput.value.trim().toLowerCase() : '';
+    }
+
+    function rowMatchesParty(row) {
+        var query = partyQuery();
+        if (!query) {
+            return true;
+        }
+
+        var company = (row.getAttribute('data-company') || '').trim().toLowerCase();
+        if (partyExact) {
+            return company === query;
+        }
+
+        return company.indexOf(query) !== -1;
+    }
+
+    function applyQuotationFilters() {
+        var range = acceptedFilterBar ? currentAcceptedRange() : { from: '', to: '' };
+        var rows = document.querySelectorAll('.quotationRow');
         var visibleCount = 0;
         var total = 0;
+        var query = partyQuery();
 
         rows.forEach(function (row) {
             var date = row.getAttribute('data-event-date') || '';
@@ -99,8 +208,9 @@
                 inRange = false;
             }
 
-            row.hidden = !inRange;
-            if (inRange) {
+            var visible = inRange && rowMatchesParty(row);
+            row.hidden = !visible;
+            if (visible) {
                 visibleCount += 1;
                 total += parseFloat(row.getAttribute('data-grand-total')) || 0;
             }
@@ -111,13 +221,90 @@
         }
 
         if (acceptedFilterEmpty) {
-            acceptedFilterEmpty.hidden = visibleCount > 0 || rows.length === 0;
+            acceptedFilterEmpty.hidden = query !== '' || visibleCount > 0 || rows.length === 0;
         }
 
-        var wrap = document.querySelector('.estimatesTableWrap');
-        if (wrap) {
-            wrap.hidden = visibleCount === 0 && rows.length > 0;
+        if (partyEmpty) {
+            partyEmpty.hidden = query === '' || visibleCount > 0 || rows.length === 0;
         }
+
+        var wrap = document.querySelector('.estimatesTableWrap') || document.querySelector('.tableWrap');
+        if (wrap && rows.length) {
+            wrap.hidden = visibleCount === 0;
+        }
+
+        if (partyClear) {
+            partyClear.hidden = query === '';
+        }
+    }
+
+    function closePartyList() {
+        if (!partyList || !partyInput) {
+            return;
+        }
+
+        partyList.hidden = true;
+        partyList.innerHTML = '';
+        partyInput.setAttribute('aria-expanded', 'false');
+        partyActiveIndex = -1;
+    }
+
+    function renderPartyList() {
+        if (!partyList || !partyInput) {
+            return;
+        }
+
+        var query = partyQuery();
+        var matches = partyNames.filter(function (name) {
+            return query === '' || name.toLowerCase().indexOf(query) !== -1;
+        }).slice(0, 30);
+
+        partyList.innerHTML = '';
+        partyActiveIndex = -1;
+
+        if (!matches.length) {
+            closePartyList();
+            return;
+        }
+
+        matches.forEach(function (name) {
+            var button = document.createElement('button');
+            button.type = 'button';
+            button.className = 'partyFilterOption';
+            button.textContent = name;
+            button.addEventListener('mousedown', function (event) {
+                event.preventDefault();
+                chooseParty(name);
+            });
+            partyList.appendChild(button);
+        });
+
+        partyList.hidden = false;
+        partyInput.setAttribute('aria-expanded', 'true');
+    }
+
+    function chooseParty(name) {
+        if (!partyInput) {
+            return;
+        }
+
+        partyInput.value = name;
+        partyExact = true;
+        closePartyList();
+        applyQuotationFilters();
+    }
+
+    function movePartyOption(step) {
+        var options = partyList ? partyList.querySelectorAll('.partyFilterOption') : [];
+        if (!options.length) {
+            return;
+        }
+
+        partyActiveIndex = (partyActiveIndex + step + options.length) % options.length;
+        options.forEach(function (option, index) {
+            option.classList.toggle('is-active', index === partyActiveIndex);
+        });
+        options[partyActiveIndex].scrollIntoView({ block: 'nearest' });
     }
 
     if (acceptedFilterBar) {
@@ -128,44 +315,84 @@
                     return;
                 }
 
-                acceptedRange = range;
-                acceptedFilterBar.querySelectorAll('.acceptedFilterPill').forEach(function (item) {
-                    var isActive = item === button;
-                    item.classList.toggle('is-active', isActive);
-                    item.setAttribute('aria-pressed', isActive ? 'true' : 'false');
-                });
-
-                if (acceptedCustomRange) {
-                    acceptedCustomRange.hidden = range !== 'custom';
-                }
-
-                applyAcceptedFilter();
+                setAcceptedRange(range);
             });
         });
 
         if (acceptedDateFrom) {
-            acceptedDateFrom.addEventListener('change', applyAcceptedFilter);
+            acceptedDateFrom.addEventListener('change', applyQuotationFilters);
         }
 
         if (acceptedDateTo) {
-            acceptedDateTo.addEventListener('change', applyAcceptedFilter);
+            acceptedDateTo.addEventListener('change', applyQuotationFilters);
         }
+
+        setAcceptedRange(acceptedRange, { syncUrl: false });
     }
 
-    function updateTabCount(tab, delta) {
-        var countEl = document.querySelector('.estimatesTabCount[data-tab-count="' + tab + '"]');
-        if (!countEl) {
-            return;
-        }
+    if (partyInput) {
+        partyInput.addEventListener('focus', renderPartyList);
+        partyInput.addEventListener('input', function () {
+            partyExact = false;
+            renderPartyList();
+            applyQuotationFilters();
+        });
+        partyInput.addEventListener('keydown', function (event) {
+            if (event.key === 'ArrowDown') {
+                event.preventDefault();
+                if (partyList && partyList.hidden) {
+                    renderPartyList();
+                }
+                movePartyOption(1);
+            } else if (event.key === 'ArrowUp') {
+                event.preventDefault();
+                movePartyOption(-1);
+            } else if (event.key === 'Enter') {
+                var active = partyList ? partyList.querySelector('.partyFilterOption.is-active') : null;
+                if (active) {
+                    event.preventDefault();
+                    chooseParty(active.textContent);
+                }
+            } else if (event.key === 'Escape') {
+                closePartyList();
+            }
+        });
+        partyInput.addEventListener('blur', function () {
+            window.setTimeout(closePartyList, 150);
+        });
+    }
 
-        var count = parseInt(countEl.textContent, 10) || 0;
-        countEl.textContent = Math.max(0, count + delta);
+    if (partyClear) {
+        partyClear.addEventListener('click', function () {
+            if (partyInput) {
+                partyInput.value = '';
+            }
+            partyExact = false;
+            closePartyList();
+            applyQuotationFilters();
+            if (partyInput) {
+                partyInput.focus();
+            }
+        });
+    }
+
+    document.addEventListener('click', function (event) {
+        if (partyFilter && !partyFilter.contains(event.target)) {
+            closePartyList();
+        }
+    });
+
+    function updateTabCount(tab, delta) {
+        document.querySelectorAll('.estimatesTabCount[data-tab-count="' + tab + '"]').forEach(function (countEl) {
+            var count = parseInt(countEl.textContent, 10) || 0;
+            countEl.textContent = Math.max(0, count + delta);
+        });
     }
 
     function showTabEmptyMessage() {
         var table = document.querySelector('.estimatesTable');
         if (table && table.querySelector('tbody tr')) {
-            applyAcceptedFilter();
+            applyQuotationFilters();
             return;
         }
 
@@ -182,6 +409,16 @@
         if (acceptedFilterEmpty) {
             acceptedFilterEmpty.remove();
             acceptedFilterEmpty = null;
+        }
+
+        if (partyFilter) {
+            partyFilter.remove();
+            partyFilter = null;
+        }
+
+        if (partyEmpty) {
+            partyEmpty.remove();
+            partyEmpty = null;
         }
 
         if (document.querySelector('.estimatesTabEmptyMessage')) {
@@ -222,54 +459,6 @@
         });
     }
 
-    function bindListFieldSave(input, saveRequest) {
-        var lastSaved = input.value;
-
-        function saveField() {
-            var id = input.getAttribute('data-id');
-            var value = input.value.trim();
-
-            if (value === lastSaved) {
-                return;
-            }
-
-            input.classList.remove('is-saved', 'is-error');
-            input.classList.add('is-saving');
-
-            saveRequest(id, value).then(function (response) {
-                return response.json().then(function (data) {
-                    if (!response.ok) {
-                        throw new Error(data.error || 'Save failed');
-                    }
-                    return data;
-                });
-            }).then(function () {
-                lastSaved = value;
-                input.value = value;
-                input.classList.remove('is-saving');
-                input.classList.add('is-saved');
-                window.setTimeout(function () {
-                    input.classList.remove('is-saved');
-                }, 1500);
-            }).catch(function () {
-                input.classList.remove('is-saving');
-                input.classList.add('is-error');
-                input.value = lastSaved;
-                window.setTimeout(function () {
-                    input.classList.remove('is-error');
-                }, 2000);
-            });
-        }
-
-        input.addEventListener('blur', saveField);
-        input.addEventListener('keydown', function (event) {
-            if (event.key === 'Enter') {
-                event.preventDefault();
-                input.blur();
-            }
-        });
-    }
-
     document.querySelectorAll('.estimateCopyUrlBtn').forEach(function (btn) {
         btn.addEventListener('click', function () {
             var url = btn.getAttribute('data-url');
@@ -284,32 +473,6 @@
                 }, 2000);
             }).catch(function () {
                 window.prompt('Copy this URL:', url);
-            });
-        });
-    });
-
-    document.querySelectorAll('.estimateListPhoneInput').forEach(function (input) {
-        bindListFieldSave(input, function (id, value) {
-            return fetch(cfg.phoneUrl, {
-                method: 'POST',
-                credentials: 'same-origin',
-                headers: headers(),
-                body: JSON.stringify({ id: id, phone: value })
-            });
-        });
-    });
-
-    document.querySelectorAll('.estimateListProjectOwnerInput').forEach(function (input) {
-        bindListFieldSave(input, function (id, value) {
-            return fetch(cfg.fieldsUrl, {
-                method: 'POST',
-                credentials: 'same-origin',
-                headers: headers(),
-                body: JSON.stringify({
-                    id: id,
-                    field: input.getAttribute('data-field'),
-                    value: value
-                })
             });
         });
     });
@@ -377,80 +540,6 @@
         });
     });
 
-    function closeRowMenus(except) {
-        document.querySelectorAll('.rowMenu.is-open').forEach(function (menu) {
-            if (menu === except) {
-                return;
-            }
 
-            menu.classList.remove('is-open');
-            var list = menu.querySelector('.rowMenuList');
-            var button = menu.querySelector('.rowMenuBtn');
-
-            if (list) {
-                list.hidden = true;
-            }
-
-            if (button) {
-                button.setAttribute('aria-expanded', 'false');
-            }
-        });
-    }
-
-    function placeRowMenu(menu) {
-        var button = menu.querySelector('.rowMenuBtn');
-        var list = menu.querySelector('.rowMenuList');
-
-        if (!button || !list) {
-            return;
-        }
-
-        var rect = button.getBoundingClientRect();
-        list.style.top = (rect.bottom + 4) + 'px';
-        list.style.right = Math.max(8, window.innerWidth - rect.right) + 'px';
-        list.style.left = 'auto';
-    }
-
-    document.addEventListener('click', function (event) {
-        var button = event.target.closest('.rowMenuBtn');
-
-        if (button) {
-            var menu = button.closest('.rowMenu');
-            var list = menu ? menu.querySelector('.rowMenuList') : null;
-
-            if (!menu || !list) {
-                return;
-            }
-
-            var willOpen = list.hidden;
-            closeRowMenus(willOpen ? menu : null);
-            list.hidden = !willOpen;
-            menu.classList.toggle('is-open', willOpen);
-            button.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
-
-            if (willOpen) {
-                placeRowMenu(menu);
-            }
-
-            return;
-        }
-
-        if (!event.target.closest('.rowMenuList')) {
-            closeRowMenus(null);
-        }
-    });
-
-    document.addEventListener('keydown', function (event) {
-        if (event.key === 'Escape') {
-            closeRowMenus(null);
-        }
-    });
-
-    window.addEventListener('scroll', function () {
-        closeRowMenus(null);
-    }, true);
-
-    window.addEventListener('resize', function () {
-        closeRowMenus(null);
-    });
+    /* row menus are handled in admin-ui.js */
 })();

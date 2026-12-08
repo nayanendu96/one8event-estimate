@@ -9,7 +9,7 @@ use Symfony\Component\HttpFoundation\Response;
 
 class EnsureAccess
 {
-    public function handle(Request $request, Closure $next, string $ability): Response
+    public function handle(Request $request, Closure $next, string ...$abilities): Response
     {
         $user = $request->user();
 
@@ -17,7 +17,7 @@ class EnsureAccess
             return redirect()->guest(route('login'));
         }
 
-        if (Access::allows($user->role, $ability)) {
+        if (Access::any($user->role, $abilities)) {
             return $next($request);
         }
 

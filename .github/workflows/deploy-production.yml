@@ -1,0 +1,65 @@
+name: Deploy production
+
+on:
+  push:
+    branches:
+      - Production
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out production
+        uses: actions/checkout@v4
+
+      - name: Send production to the live estimate site
+        env:
+          SSH_KEY: ${{ secrets.STAGING_SSH_KEY }}
+          SSH_HOST: ${{ secrets.STAGING_SSH_HOST }}
+          SSH_USER: ${{ secrets.STAGING_SSH_USER }}
+        run: |
+          set -euo pipefail
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/production_deploy
+          chmod 600 ~/.ssh/production_deploy
+          ssh-keyscan -p 65002 "$SSH_HOST" >> ~/.ssh/known_hosts
+          rsync -az --delete \
+            --exclude '.env' \
+            --exclude '.git/' \
+            --exclude 'storage/' \
+            --exclude 'vendor/' \
+            --exclude 'bootstrap/cache/' \
+            --exclude 'public/storage' \
+            -e "ssh -p 65002 -i ~/.ssh/production_deploy -o IdentitiesOnly=yes" \
+            ./ "${SSH_USER}@${SSH_HOST}:/home/u232206257/domains/one8event.com/estimate-v2/"
+          ssh -p 65002 -i ~/.ssh/production_deploy -o IdentitiesOnly=yes "${SSH_USER}@${SSH_HOST}" 'bash -s' <<'EOF'
+          set -euo pipefail
+          ROOT=/home/u232206257/domains/one8event.com
+          APP=$ROOT/estimate-v2
+          WEB=$ROOT/public_html
+          cd "$APP"
+          if grep -q '^APP_URL=https://one8event.com/estimate/v2$' .env; then
+            sed -i 's|^APP_URL=https://one8event.com/estimate/v2$|APP_URL=https://one8event.com/estimate|' .env
+          fi
+          composer install --no-dev --no-scripts --prefer-dist --no-interaction
+          php artisan package:discover --ansi
+          php artisan migrate --force
+          php artisan config:cache
+          php artisan view:cache
+          php artisan route:clear
+          if [ -d "$WEB/estimate" ] && [ ! -L "$WEB/estimate" ]; then
+            mv "$WEB/estimate" "$WEB/estimate-classic"
+          fi
+          if [ -f "$WEB/estimate-classic/v2_gate.php" ]; then
+            printf '%s\n' '<?php' 'return;' > "$WEB/estimate-classic/v2_gate.php"
+          fi
+          if [ -L "$WEB/estimate" ]; then
+            ln -sfn "$APP/public" "$WEB/estimate"
+          elif [ ! -e "$WEB/estimate" ]; then
+            ln -s "$APP/public" "$WEB/estimate"
+          fi
+          EOF

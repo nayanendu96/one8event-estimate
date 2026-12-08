@@ -16,11 +16,17 @@ class LoginController extends Controller
             return redirect()->route('home');
         }
 
-        return view('auth.login');
+        return view('auth.login', ['googleEnabled' => \App\Support\GoogleLogin::enabled()]);
     }
 
     public function store(Request $request)
     {
+        if (\App\Support\GoogleLogin::enabled()) {
+            return redirect()
+                ->route('login')
+                ->withErrors(['google' => 'Sign in with your organization Google account.']);
+        }
+
         $credentials = $request->validate([
             'username' => ['required', 'string'],
             'password' => ['required', 'string'],
@@ -28,13 +34,13 @@ class LoginController extends Controller
 
         $user = User::query()->where('username', $credentials['username'])->first();
 
-        if (!$user || $user->has_login !== true || $user->is_active === false || !Apr1::check($credentials['password'], (string) $user->password)) {
+        if (!$user || $user->has_login !== true || $user->is_active === false || !$user->password || !Apr1::check($credentials['password'], (string) $user->password)) {
             return back()
                 ->withErrors(['username' => 'These credentials do not match our records.'])
                 ->onlyInput('username');
         }
 
-        Auth::login($user);
+        Auth::login($user, true);
         $request->session()->regenerate();
 
         return redirect()->intended(route('home'));

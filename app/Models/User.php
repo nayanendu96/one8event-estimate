@@ -20,6 +20,8 @@ class User extends Authenticatable
         'is_active',
         'has_login',
         'username',
+        'email',
+        'google_id',
         'role',
         'password',
     ];
@@ -60,5 +62,10 @@ class User extends Authenticatable
     public function allows(string $ability): bool
     {
         return Access::allows($this->role, $ability);
+    }
+
+    public function allowsAny(array $abilities): bool
+    {
+        return Access::any($this->role, $abilities);
     }
 }

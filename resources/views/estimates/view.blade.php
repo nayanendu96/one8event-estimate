@@ -1,13 +1,12 @@
-<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
-<html xmlns="http://www.w3.org/1999/xhtml">
-<head>
-<meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
-<meta name="csrf-token" content="{{ csrf_token() }}">
-<title>Quotation by WOAN EIGHT EVENT</title>
-<meta name="HandheldFriendly" content="true">
-<meta name="viewport" content="width=device-width, initial-scale=0.666667, maximum-scale=0.666667, user-scalable=0">
-<meta name="viewport" content="width=device-width">
-<link href="{{ $appBase }}/css/style.css?v=11" rel="stylesheet" type="text/css" />
+@extends('layouts.admin')
+
+@section('title', 'Quotation by WOAN EIGHT EVENT')
+@section('doctype')<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">@endsection
+@section('mainClass', 'paperMain')
+@section('bodyClass', $bodyClass)
+
+@push('head')
+<link href="{{ $appBase }}/css/style.css?v=14" rel="stylesheet" type="text/css" />
 <link href="{{ $appBase }}/css/print.css" rel="stylesheet" media="print" />
 <style media="print">
   .frmTable table {
@@ -24,17 +23,6 @@
   }
 </style>
 <style>
-  .quotationViewBar {
-    display: flex;
-    justify-content: flex-end;
-    gap: 8px;
-    padding: 10px 16px;
-    background: #fff;
-    border-bottom: 1px solid #e4e4e4;
-    position: sticky;
-    top: 0;
-    z-index: 30;
-  }
   body.quotation-view .hdRow {
     align-items: center;
   }
@@ -69,9 +57,6 @@
   body.quotation-view select {
     pointer-events: none;
   }
-  @media print {
-    .quotationViewBar { display: none !important; }
-  }
 </style>
 <script>
     var estimateCategories = @json($categories);
@@ -96,15 +81,14 @@
         csrfToken: @json(csrf_token())
     };
 </script>
-<script src="{{ $appBase }}/js/estimate.js?v=14" defer></script>
-</head>
-<body class="{{ $bodyClass }}">
-<div class="quotationViewBar no-print">
-    <button type="button" class="estimateActionBtn estimatePrintBtn">Print</button>
-    @if ($canEdit)
-        <a class="estimateActionBtn" href="{{ url('/estimate?id='.$estimateId.'&start=1') }}">Edit</a>
-    @endif
-</div>
+<script src="{{ $appBase }}/js/estimate.js?v=18" defer></script>
+<script src="{{ $appBase }}/js/quotation-details.js?v=2" defer></script>
+<link href="{{ $appBase }}/css/quotation-shell.css?v=3" rel="stylesheet" type="text/css" />
+@endpush
+
+@section('content')
+@include('estimates.partials.quotation-bar', ['asView' => true])
+<div class="paperSheet">
 <header>
     <div class="page">
         <div class="hdRow">
@@ -246,5 +230,5 @@
         </div>
     </div>
 </footer>
-</body>
-</html>
+</div>
+@endsection

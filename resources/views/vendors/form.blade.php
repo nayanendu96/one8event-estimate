@@ -1,21 +1,20 @@
-@extends('layouts.admin')
+@extends(request()->hasHeader('X-Panel') ? 'layouts.panel' : 'layouts.form')
 
 @section('title', $vendor->exists ? 'Edit vendor' : 'Add vendor')
+@section('panelTitle', $vendor->exists ? 'Edit vendor' : 'Add vendor')
+@section('panelSub', $vendor->exists ? ($vendor->is_global ? $vendor->name.' · Global (from Google Form)' : $vendor->name) : 'Supplier details, rate, GST and bank')
+@section('backUrl', route('vendors.index'))
+@section('backLabel', 'Vendors')
 
-@section('content')
-<div class="pageHead">
-    <h1>{{ $vendor->exists ? 'Edit vendor' : 'Add vendor' }}</h1>
-    <a class="btn" href="{{ route('vendors.index') }}">Back</a>
-</div>
-
-@if ($errors->any())
-    <p class="formError">Fix the highlighted fields.</p>
-@endif
-
-<form class="formCard" method="post" action="{{ $vendor->exists ? route('vendors.update', $vendor) : route('vendors.store') }}">
+@section('formBody')
+<form id="recordForm" class="formCard" method="post" action="{{ $vendor->exists ? route('vendors.update', $vendor) : route('vendors.store') }}">
     @csrf
     @if ($vendor->exists)
         @method('patch')
+    @endif
+
+    @if ($vendor->exists && $vendor->is_global)
+        <p class="infoStrip"><i class="fa-solid fa-circle-info"></i> This is a global vendor from the partnership form sheet. It is hidden from planning.</p>
     @endif
 
     <h2 class="sectionTitle">Vendor</h2>
@@ -49,6 +48,23 @@
             <span>Credit days</span>
             <input type="number" name="credit_days" value="{{ old('credit_days', $vendor->credit_days) }}" min="0" max="365" step="1" inputmode="numeric">
             @error('credit_days') <span class="formError">{{ $message }}</span> @enderror
+        </label>
+    </div>
+    <div class="fieldGrid">
+        <label class="field">
+            <span>Rate price</span>
+            <input type="number" name="rate_price" value="{{ old('rate_price', $vendor->rate_price) }}" min="0" max="99999999.99" step="0.01" inputmode="decimal">
+            @error('rate_price') <span class="formError">{{ $message }}</span> @enderror
+        </label>
+        <label class="field">
+            <span>Charged as</span>
+            <select name="rate_unit">
+                <option value="">Select rate</option>
+                @foreach (\App\Models\Vendor::RATE_UNITS as $value => $label)
+                    <option value="{{ $value }}" @selected(old('rate_unit', $vendor->rate_unit) === $value)>{{ $label }}</option>
+                @endforeach
+            </select>
+            @error('rate_unit') <span class="formError">{{ $message }}</span> @enderror
         </label>
     </div>
     <label class="field">
@@ -124,10 +140,30 @@
         </label>
     </div>
 
-    <div class="formActions">
-        <button class="btn" type="submit">Save vendor</button>
-    </div>
+    @if ($vendor->exists)
+        @include('partials.history', ['record' => $vendor, 'noun' => 'Vendor'])
+    @endif
 </form>
+@endsection
+
+@section('formFooter')
+    @php
+        $canSaveVendor = !$vendor->exists
+            ? auth()->user()->allows('vendors.add')
+            : auth()->user()->allows($vendor->is_global ? 'vendors.global_update' : 'vendors.update');
+        $canDeleteVendor = $vendor->exists && auth()->user()->allows($vendor->is_global ? 'vendors.global_delete' : 'vendors.delete');
+    @endphp
+    @if ($canDeleteVendor)
+        <button class="btn danger" type="submit" form="recordDeleteForm" data-confirm="Delete {{ $vendor->name }}?">Delete</button>
+    @endif
+    <span class="spacer"></span>
+    <a class="btn secondary" href="{{ route('vendors.index') }}" data-panel-close>Cancel</a>
+    @if ($canSaveVendor)
+        <button class="btn" type="submit" form="recordForm">{{ $vendor->exists ? 'Save changes' : 'Add vendor' }}</button>
+    @endif
+    @if ($canDeleteVendor)
+        <form id="recordDeleteForm" method="post" action="{{ route('vendors.destroy', $vendor) }}">@csrf</form>
+    @endif
 @endsection
 
 @push('scripts')

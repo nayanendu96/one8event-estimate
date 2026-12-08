@@ -18,16 +18,6 @@
         return rtrim(rtrim(number_format($number, 2, '.', ''), '0'), '.');
     };
     $money = fn ($amount) => number_format((float) $amount, 2, '.', ',');
-    $balanceLabel = function ($amount) use ($money) {
-        $amount = round((float) $amount, 2);
-
-        if ($amount < -0.004) {
-            return $money(abs($amount)).' overpaid';
-        }
-
-        return $money($amount);
-    };
-    $modes = ['cash' => 'Cash', 'bank' => 'Bank', 'upi' => 'UPI'];
 @endphp
 <form id="planningForm" method="post" action="{{ route('planning.update', $planning) }}" autocomplete="off">
     @csrf
@@ -61,8 +51,8 @@
     <nav class="tabs" role="tablist" aria-label="Planning">
         <button type="button" data-planning-tab="items" aria-selected="false">Items</button>
         <button type="button" data-planning-tab="manpower" aria-selected="false">Manpower</button>
-        <button type="button" data-planning-tab="advances" aria-selected="false">Advances</button>
         <button type="button" data-planning-tab="summary" aria-selected="false">Summary</button>
+        <button type="button" data-planning-tab="changes" aria-selected="false">Changes</button>
     </nav>
 
     <div data-planning-panel="items">
@@ -164,10 +154,41 @@
                 </div>
             </div>
         @endforeach
+
+        @if ($groups !== [])
+            <h2 class="sectionTitle">Vendor spend</h2>
+            <div class="summaryTotals" id="itemTotals">
+                <div>
+                    <span class="muted">Amount</span>
+                    <strong data-total="amount">0.00</strong>
+                </div>
+                <div>
+                    <span class="muted">GST</span>
+                    <strong data-total="gst">0.00</strong>
+                </div>
+                <div>
+                    <span class="muted">Total</span>
+                    <strong data-total="gross">0.00</strong>
+                </div>
+            </div>
+            <div class="tableWrap">
+                <table class="data">
+                    <thead>
+                        <tr>
+                            <th>Vendor</th>
+                            <th class="num">Amount</th>
+                            <th class="num">GST</th>
+                            <th class="num">Total</th>
+                        </tr>
+                    </thead>
+                    <tbody id="vendorSpendBody"></tbody>
+                </table>
+            </div>
+        @endif
     </div>
 
     <div data-planning-panel="manpower" hidden>
-        <p class="lead">People going on this job. Wage is days × daily rate. Leave days and rate blank when only the roster is known. Wage is a job cost. An advance to a person is recorded on Advances and does not increase the wage.</p>
+        <p class="lead">People going on this job. Wage is days × daily rate. Leave days and rate blank when only the roster is known.</p>
         <div class="tableWrap">
             <table class="data">
                 <thead>
@@ -207,73 +228,7 @@
             </table>
         </div>
         <div class="formActions">
-            <button type="button" class="btn" id="addManpower">Add person</button>
-        </div>
-    </div>
-
-    <div data-planning-panel="advances" hidden>
-        <p class="lead">Record the advance being paid. It reduces the balance still payable. It does not change the job cost or the margin. Add another row when a vendor asks for a further advance.</p>
-        <div class="tableWrap">
-            <table class="data">
-                <thead>
-                    <tr>
-                        <th>Paid to</th>
-                        <th>Name</th>
-                        <th class="num">Amount</th>
-                        <th>Date</th>
-                        <th>Mode</th>
-                        <th>Reference</th>
-                        <th>Remarks</th>
-                        <th></th>
-                    </tr>
-                </thead>
-                <tbody id="advanceBody">
-                    @foreach ($advanceRows as $index => $row)
-                        @php $party = ($row['party_type'] ?? 'vendor') === 'user' ? 'user' : 'vendor'; @endphp
-                        <tr class="advanceRow">
-                            <td>
-                                <select class="advanceParty" name="advances[{{ $index }}][party_type]">
-                                    <option value="vendor" @selected($party === 'vendor')>Vendor</option>
-                                    <option value="user" @selected($party === 'user')>Manpower</option>
-                                </select>
-                            </td>
-                            <td>
-                                <div class="advanceVendorWrap" @if ($party !== 'vendor') hidden @endif>
-                                    <select class="advanceVendor" name="advances[{{ $index }}][vendor_id]" @disabled($party !== 'vendor')>
-                                        <option value="">Select vendor</option>
-                                        @foreach ($vendors as $vendor)
-                                            <option value="{{ $vendor->id }}" @selected((string) ($row['vendor_id'] ?? '') === (string) $vendor->id)>{{ $vendor->name }}</option>
-                                        @endforeach
-                                    </select>
-                                </div>
-                                <div class="advanceUserWrap" @if ($party !== 'user') hidden @endif>
-                                    <select class="advanceUser" name="advances[{{ $index }}][user_id]" @disabled($party !== 'user')>
-                                        <option value="">Select person</option>
-                                        @foreach ($people as $person)
-                                            <option value="{{ $person->id }}" @selected((string) ($row['user_id'] ?? '') === (string) $person->id)>{{ $person->name }}</option>
-                                        @endforeach
-                                    </select>
-                                </div>
-                            </td>
-                            <td><input class="planningRate" type="number" name="advances[{{ $index }}][amount]" value="{{ $row['amount'] ?? '' }}" min="0" step="0.01" inputmode="decimal"></td>
-                            <td><input type="date" name="advances[{{ $index }}][paid_on]" value="{{ $row['paid_on'] ?? '' }}"></td>
-                            <td>
-                                <select name="advances[{{ $index }}][mode]">
-                                    @foreach ($modes as $value => $label)
-                                        <option value="{{ $value }}" @selected(($row['mode'] ?? 'cash') === $value)>{{ $label }}</option>
-                                    @endforeach
-                                </select>
-                            </td>
-                            <td><input type="text" name="advances[{{ $index }}][reference]" value="{{ $row['reference'] ?? '' }}" maxlength="120"></td>
-                            <td><input type="text" name="advances[{{ $index }}][remarks]" value="{{ $row['remarks'] ?? '' }}" maxlength="500"></td>
-                            <td><button type="button" class="textBtn" data-remove-row>Remove</button></td>
-                        </tr>
-                    @endforeach
-                </tbody>
-            </table>
-        </div>
-        <div class="formActions">
-            <button type="button" class="btn" id="addAdvance">Add advance</button>
+            <button type="button" class="btn secondary" id="addManpower">Add person</button>
         </div>
     </div>
 
@@ -326,12 +281,10 @@
                         <tr>
                             <th>Vendor</th>
                             <th>Credit</th>
-                            <th>Balance due</th>
+                            <th>Due date</th>
                             <th class="num">Cost</th>
                             <th class="num">GST</th>
-                            <th class="num">Gross</th>
-                            <th class="num">Advances</th>
-                            <th class="num">Balance</th>
+                            <th class="num">Total</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -343,8 +296,6 @@
                                 <td class="num">{{ $money($vendor['taxable']) }}</td>
                                 <td class="num">{{ $money($vendor['gst']) }}</td>
                                 <td class="num">{{ $money($vendor['gross']) }}</td>
-                                <td class="num">{{ $money($vendor['advances']) }}</td>
-                                <td class="num {{ $vendor['balance'] < -0.004 ? 'is-overpaid' : '' }}">{{ $balanceLabel($vendor['balance']) }}</td>
                             </tr>
                         @endforeach
                     </tbody>
@@ -354,8 +305,6 @@
                             <th class="num">{{ $money($summary['vendor_taxable']) }}</th>
                             <th class="num">{{ $money($summary['vendor_gst']) }}</th>
                             <th class="num">{{ $money($summary['vendor_taxable'] + $summary['vendor_gst']) }}</th>
-                            <th class="num">{{ $money($summary['vendor_advances']) }}</th>
-                            <th class="num {{ $summary['vendor_balance'] < -0.004 ? 'is-overpaid' : '' }}">{{ $balanceLabel($summary['vendor_balance']) }}</th>
                         </tr>
                     </tfoot>
                 </table>
@@ -373,8 +322,6 @@
                             <th>Person</th>
                             <th>Role</th>
                             <th class="num">Wage</th>
-                            <th class="num">Advances</th>
-                            <th class="num">Balance</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -383,8 +330,6 @@
                                 <td>{{ $person['name'] }}</td>
                                 <td>{{ $person['role'] }}</td>
                                 <td class="num">{{ $money($person['wage']) }}</td>
-                                <td class="num">{{ $money($person['advances']) }}</td>
-                                <td class="num {{ $person['balance'] < -0.004 ? 'is-overpaid' : '' }}">{{ $balanceLabel($person['balance']) }}</td>
                             </tr>
                         @endforeach
                     </tbody>
@@ -392,8 +337,6 @@
                         <tr>
                             <th colspan="2">Total</th>
                             <th class="num">{{ $money($summary['wages']) }}</th>
-                            <th class="num">{{ $money($summary['people_advances']) }}</th>
-                            <th class="num {{ $summary['people_balance'] < -0.004 ? 'is-overpaid' : '' }}">{{ $balanceLabel($summary['people_balance']) }}</th>
                         </tr>
                     </tfoot>
                 </table>
@@ -403,6 +346,37 @@
         @if ($summary['removed_assigned'] > 0)
             <p class="muted">Lines removed from the quotation stay on Items with their vendor and cost, and are left out of this summary.</p>
         @endif
+    </div>
+
+    <div data-planning-panel="changes" hidden>
+        <p class="lead">Everyone who can open this plan sees who changed a value, and what it changed from and to. Recording starts when this plan is saved.</p>
+        @php $changeGroups = $planning->changeGroups(); @endphp
+        @forelse ($changeGroups as $entries)
+            @php $change = $entries->first(); @endphp
+            <h2 class="sectionTitle">{{ $change->user_name ?: ($change->user->name ?? 'Someone') }} · {{ $change->created_at->timezone('Asia/Kolkata')->format('d M Y, h:i A') }}</h2>
+            <div class="tableWrap">
+                <table class="data">
+                    <thead>
+                        <tr>
+                            <th>What</th>
+                            <th>From</th>
+                            <th>To</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach ($entries->reverse() as $entry)
+                            <tr>
+                                <td>{{ $entry->subject }} · {{ $entry->field }}</td>
+                                <td style="white-space: pre-wrap">{{ $entry->from_value ?? '—' }}</td>
+                                <td style="white-space: pre-wrap">{{ $entry->to_value ?? '—' }}</td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            </div>
+        @empty
+            <p class="empty">No changes yet. The first save starts this log.</p>
+        @endforelse
     </div>
 
     <div class="formActions">
@@ -432,47 +406,9 @@
             <td><button type="button" class="textBtn" data-remove-row>Remove</button></td>
         </tr>
     </template>
-
-    <template id="advanceTemplate">
-        <tr class="advanceRow">
-            <td>
-                <select class="advanceParty" data-name="party_type">
-                    <option value="vendor">Vendor</option>
-                    <option value="user">Manpower</option>
-                </select>
-            </td>
-            <td>
-                <div class="advanceVendorWrap">
-                    <select class="advanceVendor" data-name="vendor_id">
-                        <option value="">Select vendor</option>
-                        @foreach ($vendors as $vendor)
-                            <option value="{{ $vendor->id }}">{{ $vendor->name }}</option>
-                        @endforeach
-                    </select>
-                </div>
-                <div class="advanceUserWrap" hidden>
-                    <select class="advanceUser" data-name="user_id" disabled>
-                        <option value="">Select person</option>
-                    </select>
-                </div>
-            </td>
-            <td><input class="planningRate" type="number" data-name="amount" min="0" step="0.01" inputmode="decimal"></td>
-            <td><input type="date" data-name="paid_on"></td>
-            <td>
-                <select data-name="mode">
-                    @foreach ($modes as $value => $label)
-                        <option value="{{ $value }}">{{ $label }}</option>
-                    @endforeach
-                </select>
-            </td>
-            <td><input type="text" data-name="reference" maxlength="120"></td>
-            <td><input type="text" data-name="remarks" maxlength="500"></td>
-            <td><button type="button" class="textBtn" data-remove-row>Remove</button></td>
-        </tr>
-    </template>
 </form>
 @endsection
 
 @push('scripts')
-<script src="{{ asset('js/planning.js') }}"></script>
+<script src="{{ asset('js/planning.js') }}?v=3"></script>
 @endpush

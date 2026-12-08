@@ -4,23 +4,58 @@
 
 @section('content')
 <div class="pageHead">
-    <h1>Quotations</h1>
+    <div>
+        <h1>Quotations</h1>
+        <p class="pageSub">Newest first.</p>
+    </div>
     @if (auth()->user()->allows('estimates.create'))
-        <a class="btn" href="{{ url('/estimate') }}">New quotation</a>
+        <a class="btn" href="{{ url('/estimate') }}"><i class="fa-solid fa-plus"></i> New quotation</a>
     @endif
 </div>
 
-@if (empty($estimates))
+@if (empty($allEstimates))
     <p class="empty">No quotations saved yet.</p>
 @else
-    <div class="tableWrap">
-        <table class="data">
+    <nav class="tabs" aria-label="Quotation status tabs">
+        @foreach (['open', 'accepted', 'rejected'] as $tabKey)
+            @php $isTabActive = $activeTab === $tabKey; @endphp
+            <a class="{{ $isTabActive ? 'is-active' : '' }}" href="{{ route('estimates.manager', ['tab' => $tabKey]) }}" @if($isTabActive) aria-current="page" @endif>
+                {{ estimate_workflow_status_label($tabKey) }}
+                <span class="estimatesTabCount" data-tab-count="{{ $tabKey }}">{{ (int) $tabCounts[$tabKey] }}</span>
+            </a>
+        @endforeach
+    </nav>
+
+    @if (empty($estimates))
+        <p class="empty">No {{ strtolower(estimate_workflow_status_label($activeTab)) }} quotations.</p>
+    @else
+    <div class="filterRow">
+        @include('estimates.partials.party-filter')
+        @if ($activeTab === 'accepted')
+            <div class="filterBar acceptedFilterBar" data-today="{{ $todayIst }}">
+                <div class="filterPills" role="group" aria-label="Accepted date range">
+                    <button type="button" class="acceptedFilterPill" data-range="all" aria-pressed="false">All</button>
+                    <button type="button" class="acceptedFilterPill" data-range="upcoming" aria-pressed="false">Next 30 days</button>
+                    <button type="button" class="acceptedFilterPill" data-range="this_month" aria-pressed="false">This month</button>
+                    <button type="button" class="acceptedFilterPill" data-range="previous_month" aria-pressed="false">Previous month</button>
+                    <button type="button" class="acceptedFilterPill" data-range="custom" aria-pressed="false">Custom range</button>
+                </div>
+                <div class="customRange acceptedCustomRange" hidden>
+                    <label>From <input type="date" class="acceptedDateFrom"></label>
+                    <label>To <input type="date" class="acceptedDateTo"></label>
+                </div>
+            </div>
+            <p class="empty acceptedFilterEmpty" hidden>No accepted quotations in this date range.</p>
+        @endif
+    </div>
+    <div class="tableWrap estimatesTableWrap">
+        <table class="data estimatesTable">
             <thead>
                 <tr>
-                    <th>Quotation No</th>
-                    <th>Company</th>
-                    <th>Date</th>
-                    <th>Actions</th>
+                    <th>Quotation</th>
+                    <th>Organisation</th>
+                    <th>Created</th>
+                    <th><span class="srOnly">Actions</span></th>
                 </tr>
             </thead>
             <tbody>
@@ -31,11 +66,19 @@
                         $dateValue = $estimate['created_at'] ?? $estimate['updated_at'] ?? '';
                         $viewUrl = route('quotations.show', $id);
                         $quotationNumber = trim((string) ($estimate['quotation_number'] ?? ''));
+                        $eventDateYmd = estimate_parse_event_date_ymd(estimate_extract_event_date($estimate['data'] ?? ''));
                     @endphp
-                    <tr class="quotationRow" data-view="{{ $viewUrl }}">
-                        <td><a class="rowLink" href="{{ $viewUrl }}">{{ $quotationNumber !== '' ? $quotationNumber : '—' }}</a></td>
-                        <td>{{ $company !== '' ? $company : '—' }}</td>
-                        <td>{!! estimate_format_datetime($dateValue) !!}</td>
+                    <tr class="quotationRow" data-view="{{ $viewUrl }}" data-company="{{ $company }}" data-event-date="{{ $eventDateYmd }}">
+                        <td><div class="cellMain"><a class="rowLink" href="{{ $viewUrl }}">{{ $quotationNumber !== '' ? $quotationNumber : '—' }}</a></div></td>
+                        <td>
+                            <div class="orgCell">
+                                @if ($company !== '')
+                                    @include('partials.avatar', ['name' => $company])
+                                @endif
+                                <div class="orgCellText"><div class="cellMain">{{ $company !== '' ? $company : '—' }}</div></div>
+                            </div>
+                        </td>
+                        <td class="eventCell">{!! estimate_format_datetime($dateValue) !!}</td>
                         <td class="actionsCell">
                             <div class="rowMenu">
                                 <button type="button" class="iconBtn rowMenuBtn" aria-label="Actions" aria-haspopup="true" aria-expanded="false">
@@ -63,14 +106,19 @@
             </tbody>
         </table>
     </div>
+    @endif
 @endif
 @endsection
 
 @push('scripts')
 <script>
-    window.estimateListConfig = window.estimateListConfig || {};
+    window.estimateListConfig = {
+        tab: @json($activeTab),
+        range: @json(request('range', 'all')),
+        parties: @json($parties ?? [])
+    };
 </script>
-<script src="{{ asset('js/admin-estimates.js') }}"></script>
+<script src="{{ asset('js/admin-estimates.js') }}?v=5"></script>
 <script>
     document.querySelectorAll('.quotationRow').forEach(function (row) {
         row.addEventListener('click', function (event) {

@@ -5,7 +5,6 @@
 @section('content')
 @php
     $canRates = auth()->user()->allows('estimates.rates');
-    $canFields = auth()->user()->allows('estimates.fields');
     $canStatus = auth()->user()->allows('estimates.status');
     $canLock = auth()->user()->allows('estimates.lock');
     $canDelete = auth()->user()->allows('estimates.delete');
@@ -13,15 +12,27 @@
     $canPlanning = auth()->user()->allows('planning.manage');
 @endphp
 <div class="pageHead">
-    <h1>Quotations</h1>
+    <div>
+        <h1>Quotations</h1>
+        <p class="pageSub">Track every quotation from open to accepted.</p>
+    </div>
     @if (auth()->user()->allows('estimates.create'))
-        <a class="btn" href="{{ url('/estimate') }}">New quotation</a>
+        <a class="btn" href="{{ url('/estimate') }}"><i class="fa-solid fa-plus"></i> New quotation</a>
     @endif
 </div>
 
 @if (empty($allEstimates))
     <p class="empty">No quotations saved yet.</p>
 @else
+    <div class="statGrid">
+        @foreach (['open' => 'Open', 'accepted' => 'Accepted', 'rejected' => 'Rejected'] as $statKey => $statLabel)
+            <a class="stat {{ $statKey === 'open' ? 'dark' : '' }}" href="{{ route('estimates.index', ['tab' => $statKey]) }}">
+                <div class="statLabel">{{ $statLabel }} quotations</div>
+                <div class="statValue estimatesTabCount" data-tab-count="{{ $statKey }}">{{ (int) $tabCounts[$statKey] }}</div>
+            </a>
+        @endforeach
+    </div>
+
     <nav class="tabs" aria-label="Quotation status tabs">
         @foreach (['open', 'accepted', 'rejected'] as $tabKey)
             @php $isTabActive = $activeTab === $tabKey; @endphp
@@ -35,18 +46,21 @@
     @if (empty($estimates))
         <p class="empty">No {{ strtolower(estimate_workflow_status_label($activeTab)) }} quotations.</p>
     @else
+        <div class="filterRow">
+        @include('estimates.partials.party-filter')
         @if ($activeTab === 'accepted')
             <div class="filterBar acceptedFilterBar" data-today="{{ $todayIst }}">
                 <div>
                     <div class="filterPills" role="group" aria-label="Accepted date range">
-                        <button type="button" class="acceptedFilterPill is-active" data-range="all" aria-pressed="true">All</button>
+                        <button type="button" class="acceptedFilterPill" data-range="all" aria-pressed="false">All</button>
+                        <button type="button" class="acceptedFilterPill" data-range="upcoming" aria-pressed="false">Next 30 days</button>
                         <button type="button" class="acceptedFilterPill" data-range="this_month" aria-pressed="false">This month</button>
                         <button type="button" class="acceptedFilterPill" data-range="previous_month" aria-pressed="false">Previous month</button>
                         <button type="button" class="acceptedFilterPill" data-range="custom" aria-pressed="false">Custom range</button>
                     </div>
                     <div class="customRange acceptedCustomRange" hidden>
-                        <label>From <input type="date" class="acceptedDateFrom" max="{{ $todayIst }}"></label>
-                        <label>To <input type="date" class="acceptedDateTo" max="{{ $todayIst }}"></label>
+                        <label>From <input type="date" class="acceptedDateFrom"></label>
+                        <label>To <input type="date" class="acceptedDateTo"></label>
                     </div>
                 </div>
                 @if ($canRates)
@@ -55,25 +69,20 @@
             </div>
             <p class="empty acceptedFilterEmpty" hidden>No accepted quotations in this date range.</p>
         @endif
+        </div>
 
         <div class="tableWrap estimatesTableWrap">
             <table class="data estimatesTable">
                 <thead>
                     <tr>
-                        <th>Quotation No</th>
-                        <th>Company</th>
-                        <th>Project Owner</th>
-                        <th>Phone</th>
-                        <th>Event Date</th>
+                        <th>Quotation</th>
+                        <th>Organisation</th>
+                        <th>Event date</th>
                         @if ($canRates)
-                        <th>Grand Total</th>
+                        <th class="num">Amount</th>
                         @endif
-                        <th>Lock</th>
-                        @if ($canStatus)
                         <th>Status</th>
-                        @endif
-                        <th>Last Updated</th>
-                        <th>Actions</th>
+                        <th><span class="srOnly">Actions</span></th>
                     </tr>
                 </thead>
                 <tbody>
@@ -93,39 +102,48 @@
                             $shareUrl = $viewUrl;
                             $quotationNumber = trim((string) ($estimate['quotation_number'] ?? ''));
                         @endphp
-                        <tr class="quotationRow" data-view="{{ $viewUrl }}" data-workflow-status="{{ $workflowStatus }}" data-event-date="{{ $eventDateYmd }}" data-grand-total="{{ $grandTotal }}">
-                            <td><a class="rowLink" href="{{ $viewUrl }}">{{ $quotationNumber !== '' ? $quotationNumber : '—' }}</a></td>
-                            <td>{{ $company !== '' ? $company : '—' }}</td>
+                        <tr class="quotationRow" data-view="{{ $viewUrl }}" data-company="{{ $company }}" data-workflow-status="{{ $workflowStatus }}" data-event-date="{{ $eventDateYmd }}" data-grand-total="{{ $grandTotal }}">
                             <td>
-                                @if ($canFields)
-                                    <input type="text" class="estimateListTextInput estimateListProjectOwnerInput" data-id="{{ $id }}" data-field="project_owner" value="{{ $projectOwner }}" placeholder="Add owner" maxlength="255" autocomplete="off">
-                                @else
-                                    {{ $projectOwner !== '' ? $projectOwner : '—' }}
-                                @endif
+                                <div class="cellMain">
+                                    <a class="rowLink" href="{{ $viewUrl }}">{{ $quotationNumber !== '' ? $quotationNumber : '—' }}</a>
+                                    @if ($isLocked)
+                                        <span class="lockMark" title="Locked" aria-label="Locked"><i class="fa-solid fa-lock"></i></span>
+                                    @endif
+                                </div>
+                                <div class="cellSub">Updated {!! estimate_format_datetime($estimate['updated_at']) !!}</div>
                             </td>
                             <td>
-                                @if ($canFields)
-                                    <input type="text" class="estimateListPhoneInput" data-id="{{ $id }}" value="{{ $listPhone }}" placeholder="Add phone" maxlength="32" autocomplete="off">
-                                @else
-                                    {{ $listPhone !== '' ? $listPhone : '—' }}
-                                @endif
+                                <div class="orgCell">
+                                    @if ($company !== '')
+                                        @include('partials.avatar', ['name' => $company])
+                                    @endif
+                                    <div class="orgCellText">
+                                        <div class="cellMain">{{ $company !== '' ? $company : '—' }}</div>
+                                        @if ($projectOwner !== '' || $listPhone !== '')
+                                            <div class="cellSub contactLine">
+                                                @if ($projectOwner !== '')<span><i class="fa-regular fa-user"></i>{{ $projectOwner }}</span>@endif
+                                                @if ($listPhone !== '')<span><i class="fa-solid fa-phone"></i>{{ $listPhone }}</span>@endif
+                                            </div>
+                                        @endif
+                                    </div>
+                                </div>
                             </td>
-                            <td>{!! $eventDateDisplay !== '' ? $eventDateDisplay : '—' !!}</td>
+                            <td class="eventCell">{!! $eventDateDisplay !== '' ? $eventDateDisplay : '—' !!}</td>
                             @if ($canRates)
-                            <td>{{ number_format($grandTotal, 0, '.', ',') }}</td>
+                            <td class="num">{{ number_format($grandTotal, 0, '.', ',') }}</td>
                             @endif
-                            <td><span class="badge {{ $isLocked ? 'is-locked' : '' }}">{{ $isLocked ? 'Locked' : 'Unlocked' }}</span></td>
-                            @if ($canStatus)
-                            <td>
+                            <td class="statusCell">
+                                @if (!$canStatus)
+                                    <span class="badge {{ $workflowStatus === 'accepted' ? 'is-success' : ($workflowStatus === 'rejected' ? 'is-danger' : 'is-accent') }}">{{ estimate_workflow_status_label($workflowStatus) }}</span>
+                                @else
                                 <div class="pills estimateWorkflowToggle" data-id="{{ $id }}" role="group" aria-label="Quotation status">
                                     @foreach (['open', 'accepted', 'rejected'] as $statusOption)
                                         @php $isActive = $workflowStatus === $statusOption; @endphp
                                         <button type="button" class="estimateWorkflowPill {{ $isActive ? 'is-active' : '' }}" data-status="{{ $statusOption }}" aria-pressed="{{ $isActive ? 'true' : 'false' }}">{{ estimate_workflow_status_label($statusOption) }}</button>
                                     @endforeach
                                 </div>
+                                @endif
                             </td>
-                            @endif
-                            <td>{!! estimate_format_datetime($estimate['updated_at']) !!}</td>
                             <td class="actionsCell">
                                 <div class="rowMenu">
                                     <button type="button" class="iconBtn rowMenuBtn" aria-label="Actions" aria-haspopup="true" aria-expanded="false">
@@ -191,13 +209,13 @@
 <script>
     window.estimateListConfig = {
         tab: @json($activeTab),
+        range: @json(request('range', 'all')),
         csrf: @json(csrf_token()),
-        phoneUrl: @json(route('api.estimates.phone')),
-        fieldsUrl: @json(route('api.estimates.fields')),
-        statusUrl: @json(route('api.estimates.status'))
+        statusUrl: @json(route('api.estimates.status')),
+        parties: @json($parties ?? [])
     };
 </script>
-<script src="{{ asset('js/admin-estimates.js') }}"></script>
+<script src="{{ asset('js/admin-estimates.js') }}?v=5"></script>
 <script>
     document.querySelectorAll('.quotationRow').forEach(function (row) {
         row.addEventListener('click', function (event) {

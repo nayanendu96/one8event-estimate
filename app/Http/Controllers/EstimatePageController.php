@@ -21,7 +21,7 @@ class EstimatePageController extends Controller
             return redirect()->route($user->isManager() ? 'estimates.manager' : 'estimates.index');
         }
 
-        if ($user && $user->allows('items.manage')) {
+        if ($user && $user->allowsAny(\App\Support\Access::actions('items'))) {
             return redirect()->route('items.index');
         }
 
@@ -29,11 +29,14 @@ class EstimatePageController extends Controller
             return redirect()->route('users.index');
         }
 
-        if ($user && $user->allows('parties.manage')) {
+        if ($user && $user->allowsAny(\App\Support\Access::actions('parties'))) {
             return redirect()->route('parties.index');
         }
 
-        if ($user && $user->allows('vendors.manage')) {
+        if ($user && $user->allowsAny(array_merge(
+            \App\Support\Access::actions('vendors'),
+            ['vendors.global_add', 'vendors.global_edit', 'vendors.global_update', 'vendors.global_delete']
+        ))) {
             return redirect()->route('vendors.index');
         }
 
@@ -101,17 +104,21 @@ class EstimatePageController extends Controller
             'estimates' => $estimates,
             'todayIst' => $todayIst,
             'acceptedAmountTotal' => $acceptedAmountTotal,
+            'parties' => $this->quotationParties(),
         ]);
     }
 
-    public function managerIndex()
+    public function managerIndex(Request $request)
     {
         EstimateBridge::actingAs(Auth::user());
         $conn = $this->connection();
 
+        $activeTab = estimate_workflow_status_normalize((string) $request->query('tab', 'open'));
+        $tabCounts = ['open' => 0, 'accepted' => 0, 'rejected' => 0];
+        $allEstimates = [];
         $estimates = [];
         $result = $conn->query(
-            'SELECT id, quotation_number, company_name, created_at, updated_at
+            'SELECT id, quotation_number, company_name, workflow_status, data, created_at, updated_at
              FROM estimates
              WHERE is_deleted = 0
              ORDER BY COALESCE(created_at, updated_at) DESC'
@@ -119,14 +126,36 @@ class EstimatePageController extends Controller
 
         if ($result) {
             while ($row = $result->fetch_assoc()) {
-                $estimates[] = $row;
+                $allEstimates[] = $row;
             }
+        }
+
+        foreach ($allEstimates as $estimateRow) {
+            $status = estimate_workflow_status_normalize($estimateRow['workflow_status'] ?? 'open');
+            $tabCounts[$status]++;
+        }
+
+        foreach ($allEstimates as $estimateRow) {
+            $status = estimate_workflow_status_normalize($estimateRow['workflow_status'] ?? 'open');
+
+            if ($status === $activeTab) {
+                $estimates[] = $estimateRow;
+            }
+        }
+
+        if ($activeTab === 'accepted' || $activeTab === 'rejected') {
+            $estimates = estimate_sort_estimates_by_event_date($estimates);
         }
 
         $conn->close();
 
         return view('estimates.manager', [
+            'activeTab' => $activeTab,
+            'tabCounts' => $tabCounts,
+            'allEstimates' => $allEstimates,
             'estimates' => $estimates,
+            'todayIst' => (new DateTimeImmutable('now', new DateTimeZone('Asia/Kolkata')))->format('Y-m-d'),
+            'parties' => $this->quotationParties(),
         ]);
     }
 
@@ -167,13 +196,16 @@ class EstimatePageController extends Controller
         $estimateLocked = false;
         $estimateUpdatedAt = '';
         $quotationNumber = '';
+        $listPhone = '';
+        $workflowStatus = 'open';
+        $projectOwner = '';
         $isSpectator = false;
         $editTokenFromUrl = estimate_normalize_edit_token((string) $request->query('edit', ''));
         $forceView = (string) $request->query('view', '') === '1';
 
         if ($estimateId !== '') {
             $stmt = $conn->prepare(
-                'SELECT data, is_locked, updated_at, edit_token, edit_token_expires, quotation_number
+                'SELECT data, is_locked, updated_at, edit_token, edit_token_expires, quotation_number, list_phone, workflow_status
                  FROM estimates
                  WHERE id = ? AND is_deleted = 0'
             );
@@ -200,6 +232,9 @@ class EstimatePageController extends Controller
                 $estimateLocked = (int) $row['is_locked'] === 1;
                 $estimateUpdatedAt = estimate_normalize_updated_at($row['updated_at'] ?? '');
                 $quotationNumber = trim((string) ($row['quotation_number'] ?? ''));
+                $listPhone = trim((string) ($row['list_phone'] ?? ''));
+                $workflowStatus = estimate_workflow_status_normalize($row['workflow_status'] ?? 'open');
+                $projectOwner = estimate_extract_project_owner($row['data'] ?? '');
 
                 if ($asView || $forceView || $editTokenFromUrl === '') {
                     $isSpectator = true;
@@ -210,9 +245,14 @@ class EstimatePageController extends Controller
         }
 
         $categories = EstimateCategory::query()
+            ->orderBy('sort_order')
             ->orderBy('id')
-            ->get(['id', 'name'])
-            ->map(fn ($category) => ['id' => $category->id, 'name' => $category->name])
+            ->get(['id', 'name', 'sort_order'])
+            ->map(fn ($category) => [
+                'id' => $category->id,
+                'name' => $category->name,
+                'sort' => (int) $category->sort_order,
+            ])
             ->all();
 
         if (!$hideRates && !empty($estimateData)) {
@@ -273,6 +313,11 @@ class EstimatePageController extends Controller
             'brandHtml' => estimate_company_brand_html(),
             'canEdit' => $user->allows('estimates.create') && !$estimateLocked,
             'quotationNumber' => $quotationNumber,
+            'listPhone' => $listPhone,
+            'workflowStatus' => $workflowStatus,
+            'projectOwner' => $projectOwner,
+            'canFields' => $user->allows('estimates.fields'),
+            'canStatus' => $user->allows('estimates.status'),
             'parties' => Party::query()
                 ->orderBy('business_name')
                 ->get(['id', 'business_name', 'current_address', 'gst_address'])
@@ -504,6 +549,18 @@ class EstimatePageController extends Controller
         estimate_ensure_table($conn);
 
         return $conn;
+    }
+
+    private function quotationParties(): array
+    {
+        return Party::query()
+            ->orderBy('business_name')
+            ->pluck('business_name')
+            ->map(fn ($name) => trim((string) $name))
+            ->filter(fn ($name) => $name !== '')
+            ->unique(fn ($name) => mb_strtolower($name))
+            ->values()
+            ->all();
     }
 
     private function estimateId($value): string

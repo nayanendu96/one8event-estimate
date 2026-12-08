@@ -71,61 +71,17 @@
             var option = vendor.options[vendor.selectedIndex];
             gst.value = vendor.value ? (option && option.dataset.gst ? option.dataset.gst : '0') : '0';
             recalcLine(row);
+            refreshVendorSpend();
         });
         rate.addEventListener('input', function () {
             recalcLine(row);
+            refreshVendorSpend();
         });
         gst.addEventListener('input', function () {
             recalcLine(row);
+            refreshVendorSpend();
         });
         recalcLine(row);
-    }
-
-    function roster() {
-        var people = [];
-        var seen = {};
-
-        form.querySelectorAll('#manpowerBody .manpowerRow').forEach(function (row) {
-            var select = row.querySelector('.manpowerUser');
-
-            if (!select || !select.value || seen[select.value]) {
-                return;
-            }
-
-            seen[select.value] = true;
-            var option = select.options[select.selectedIndex];
-            people.push({
-                id: select.value,
-                name: option ? option.textContent : select.value
-            });
-        });
-
-        return people;
-    }
-
-    function refreshAdvancePeople() {
-        var people = roster();
-        var seen = {};
-
-        people.forEach(function (person) {
-            seen[person.id] = true;
-        });
-
-        form.querySelectorAll('.advanceUser').forEach(function (select) {
-            var current = select.value;
-            select.innerHTML = '';
-            var blank = document.createElement('option');
-            blank.value = '';
-            blank.textContent = 'Select person';
-            select.appendChild(blank);
-            people.forEach(function (person) {
-                var option = document.createElement('option');
-                option.value = person.id;
-                option.textContent = person.name;
-                select.appendChild(option);
-            });
-            select.value = seen[current] ? current : '';
-        });
     }
 
     function bindManpower(row) {
@@ -166,29 +122,89 @@
             row.querySelector('.manpowerAmount').textContent = formatMoney(amount);
         }
 
-        user.addEventListener('change', function () {
-            syncRole();
-            refreshAdvancePeople();
-        });
+        user.addEventListener('change', syncRole);
         days.addEventListener('input', syncWage);
         rate.addEventListener('input', syncWage);
         syncRole();
         syncWage();
     }
 
-    function bindAdvance(row) {
-        var party = row.querySelector('.advanceParty');
+    function refreshVendorSpend() {
+        var body = document.getElementById('vendorSpendBody');
+        var totals = document.getElementById('itemTotals');
 
-        function sync() {
-            var isVendor = party.value !== 'user';
-            row.querySelector('.advanceVendorWrap').hidden = !isVendor;
-            row.querySelector('.advanceUserWrap').hidden = isVendor;
-            row.querySelector('.advanceVendor').disabled = !isVendor;
-            row.querySelector('.advanceUser').disabled = isVendor;
+        if (!body || !totals) {
+            return;
         }
 
-        party.addEventListener('change', sync);
-        sync();
+        var vendors = {};
+        var amount = 0;
+        var gst = 0;
+        var gross = 0;
+
+        form.querySelectorAll('.planningLine:not(.lineRemoved)').forEach(function (line) {
+            var amountCell = line.querySelector('.lineAmount');
+            var gstCell = line.querySelector('.lineGstAmount');
+            var grossCell = line.querySelector('.lineGross');
+
+            if (!amountCell || !gstCell || !grossCell) {
+                return;
+            }
+
+            var lineAmountValue = parseAmount(amountCell.textContent);
+            var lineGstValue = parseAmount(gstCell.textContent);
+            var lineGrossValue = parseAmount(grossCell.textContent);
+            var select = line.querySelector('.lineVendor');
+            var key = select && select.value ? select.value : 'none';
+            var name = 'Not assigned';
+
+            if (select && select.value && select.selectedOptions[0]) {
+                name = select.selectedOptions[0].textContent.trim();
+            }
+
+            if (!vendors[key]) {
+                vendors[key] = { name: name, amount: 0, gst: 0, gross: 0, assigned: key !== 'none' };
+            }
+
+            vendors[key].amount = roundMoney(vendors[key].amount + lineAmountValue);
+            vendors[key].gst = roundMoney(vendors[key].gst + lineGstValue);
+            vendors[key].gross = roundMoney(vendors[key].gross + lineGrossValue);
+            amount = roundMoney(amount + lineAmountValue);
+            gst = roundMoney(gst + lineGstValue);
+            gross = roundMoney(gross + lineGrossValue);
+        });
+
+        var rows = Object.keys(vendors).map(function (key) {
+            return vendors[key];
+        }).sort(function (a, b) {
+            if (a.assigned !== b.assigned) {
+                return a.assigned ? -1 : 1;
+            }
+
+            return a.name.localeCompare(b.name);
+        });
+
+        body.innerHTML = '';
+
+        if (rows.length === 0) {
+            var empty = document.createElement('tr');
+            empty.innerHTML = '<td colspan="4">No items to plan.</td>';
+            body.appendChild(empty);
+        }
+
+        rows.forEach(function (row) {
+            var tr = document.createElement('tr');
+            tr.innerHTML = '<td></td><td class="num"></td><td class="num"></td><td class="num"></td>';
+            tr.children[0].textContent = row.name;
+            tr.children[1].textContent = formatMoney(row.amount);
+            tr.children[2].textContent = formatMoney(row.gst);
+            tr.children[3].textContent = formatMoney(row.gross);
+            body.appendChild(tr);
+        });
+
+        totals.querySelector('[data-total="amount"]').textContent = formatMoney(amount);
+        totals.querySelector('[data-total="gst"]').textContent = formatMoney(gst);
+        totals.querySelector('[data-total="gross"]').textContent = formatMoney(gross);
     }
 
     function nameFields(row, group, index) {
@@ -210,12 +226,9 @@
     }
 
     var manpowerSeq = form.querySelectorAll('#manpowerBody .manpowerRow').length;
-    var advanceSeq = form.querySelectorAll('#advanceBody .advanceRow').length;
 
     form.querySelectorAll('.planningLine').forEach(bindLine);
     form.querySelectorAll('#manpowerBody .manpowerRow').forEach(bindManpower);
-    form.querySelectorAll('#advanceBody .advanceRow').forEach(bindAdvance);
-    refreshAdvancePeople();
 
     form.querySelectorAll('.categoryVendor').forEach(function (select) {
         select.addEventListener('change', function () {
@@ -244,16 +257,6 @@
         manpowerSeq += 1;
         document.getElementById('manpowerBody').appendChild(row);
         bindManpower(row);
-        refreshAdvancePeople();
-    });
-
-    document.getElementById('addAdvance').addEventListener('click', function () {
-        var row = document.getElementById('advanceTemplate').content.firstElementChild.cloneNode(true);
-        nameFields(row, 'advances', advanceSeq);
-        advanceSeq += 1;
-        document.getElementById('advanceBody').appendChild(row);
-        bindAdvance(row);
-        refreshAdvancePeople();
     });
 
     form.addEventListener('click', function (event) {
@@ -269,8 +272,9 @@
             row.remove();
         }
 
-        refreshAdvancePeople();
+        refreshVendorSpend();
     });
 
+    refreshVendorSpend();
     showTab(tabInput.value || 'items');
 })();

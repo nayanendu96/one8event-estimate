@@ -9,6 +9,7 @@ use App\Support\Access;
 use App\Support\Apr1;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -94,6 +95,53 @@ class UserController extends Controller
         return back()->with('status', $user->name.' '.($active ? 'activated' : 'deactivated').'.');
     }
 
+    public function impersonate(Request $request, User $user)
+    {
+        $actor = $request->user();
+
+        if ($request->session()->has('impersonator_id') || !$actor || !$actor->isAdmin()) {
+            abort(403);
+        }
+
+        if ($actor->id === $user->id || !$user->has_login || !$user->is_active) {
+            return back()->withErrors([
+                'login' => $user->name.' cannot be signed in as.',
+            ]);
+        }
+
+        $request->session()->put('impersonator_id', $actor->id);
+        Auth::login($user);
+        $request->session()->regenerate();
+
+        return redirect()->route('home');
+    }
+
+    public function leaveImpersonation(Request $request)
+    {
+        $adminId = (int) $request->session()->pull('impersonator_id');
+        $admin = User::query()
+            ->where('id', $adminId)
+            ->where('role', 'admin')
+            ->where('has_login', true)
+            ->where('is_active', true)
+            ->first();
+
+        if (!$admin) {
+            Auth::logout();
+            $request->session()->invalidate();
+            $request->session()->regenerateToken();
+
+            return redirect()->route('login');
+        }
+
+        Auth::login($admin);
+        $request->session()->regenerate();
+
+        return redirect()
+            ->route('users.index')
+            ->with('status', 'Back in your account.');
+    }
+
     public function file(User $user, string $kind)
     {
         $user->loadMissing(['driverProfile', 'labourProfile']);
@@ -158,7 +206,14 @@ class UserController extends Controller
             $person->has_login = $data['has_login'];
 
             if ($data['has_login']) {
-                $person->username = $data['username'];
+                $person->username = $data['username'] ?? null;
+                $email = $data['email'] ?? null;
+
+                if ($email !== $person->email) {
+                    $person->google_id = null;
+                }
+
+                $person->email = $email;
                 $person->role = $data['role'];
 
                 if (!empty($data['password'])) {
@@ -166,6 +221,8 @@ class UserController extends Controller
                 }
             } else {
                 $person->username = null;
+                $person->email = null;
+                $person->google_id = null;
                 $person->role = null;
                 $person->password = null;
             }
@@ -197,6 +254,8 @@ class UserController extends Controller
             'aadhaar_number' => $this->blankToNull(preg_replace('/\s+/', '', (string) $request->input('aadhaar_number', ''))),
             'account_number' => $this->blankToNull(preg_replace('/\s+/', '', (string) $request->input('account_number', ''))),
             'ifsc' => $this->blankToNull(strtoupper(trim((string) $request->input('ifsc', '')))),
+            'email' => $this->blankToNull(strtolower(trim((string) $request->input('email', '')))),
+            'username' => $this->blankToNull(trim((string) $request->input('username', ''))),
         ]);
 
         $needsPassword = !$person->exists || !$person->has_login || !$person->password;
@@ -210,8 +269,9 @@ class UserController extends Controller
             'has_login' => ['nullable', 'boolean'],
             'is_driver' => ['nullable', 'boolean'],
             'is_labour' => ['nullable', 'boolean'],
-            'username' => ['exclude_unless:has_login,1', 'required', 'string', 'max:64', Rule::unique('users', 'username')->ignore($person->exists ? $person->id : null)],
-            'password' => ['exclude_unless:has_login,1', $needsPassword ? 'required' : 'nullable', 'string', 'min:4', 'max:255'],
+            'username' => ['exclude_unless:has_login,1', 'nullable', \App\Support\GoogleLogin::enabled() ? 'sometimes' : 'required_without:email', 'string', 'max:64', Rule::unique('users', 'username')->ignore($person->exists ? $person->id : null)],
+            'email' => ['exclude_unless:has_login,1', 'nullable', \App\Support\GoogleLogin::enabled() ? 'required' : 'required_without:username', 'email:rfc', 'max:190', Rule::unique('users', 'email')->ignore($person->exists ? $person->id : null)],
+            'password' => ['exclude_unless:has_login,1', $needsPassword ? 'required_with:username' : 'nullable', 'nullable', 'string', 'min:4', 'max:255'],
             'role' => ['exclude_unless:has_login,1', 'required', Rule::in(array_keys(Access::roles()))],
             'licence_number' => ['exclude_unless:is_driver,1', 'required', 'string', 'max:32'],
             'licence_expiry' => ['exclude_unless:is_driver,1', 'required', 'date'],
