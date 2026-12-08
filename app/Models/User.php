@@ -63,4 +63,9 @@ class User extends Authenticatable
     {
         return Access::allows($this->role, $ability);
     }
+
+    public function allowsAny(array $abilities): bool
+    {
+        return Access::any($this->role, $abilities);
+    }
 }

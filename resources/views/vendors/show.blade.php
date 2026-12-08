@@ -6,7 +6,9 @@
 @php
     $money = fn ($amount) => '₹'.number_format((float) $amount, 0, '.', ',');
     $paidPercent = $billed > 0 ? min(100, round($paid / $billed * 100)) : 0;
-    $canEditVendor = auth()->user()->allows('vendors.manage');
+    $canEditVendor = $vendor->is_global
+        ? auth()->user()->allowsAny(['vendors.global_edit', 'vendors.global_update'])
+        : auth()->user()->allowsAny(['vendors.edit', 'vendors.update']);
 @endphp
 <p class="crumbs"><a href="{{ route('vendors.index') }}">Vendors</a> / <strong>{{ $vendor->name }}</strong></p>
 
@@ -38,7 +40,9 @@
                 @if ($vendor->phone)
                     <a class="quickAction" href="tel:{{ preg_replace('/[^0-9+]/', '', $vendor->phone) }}"><i class="fa-solid fa-phone"></i>Call</a>
                 @endif
-                <a class="quickAction" href="{{ route('vendors.edit', $vendor) }}" data-panel="{{ route('vendors.edit', $vendor) }}"><i class="fa-solid fa-pen"></i>Edit</a>
+                @if ($canEditVendor)
+                    <a class="quickAction" href="{{ route('vendors.edit', $vendor) }}" data-panel="{{ route('vendors.edit', $vendor) }}"><i class="fa-solid fa-pen"></i>Edit</a>
+                @endif
             </div>
         </section>
 
@@ -53,10 +57,8 @@
                 <div class="aboutRow"><dt>GSTIN</dt><dd>{{ $vendor->gstin ?: '—' }}</dd></div>
                 <div class="aboutRow"><dt>State</dt><dd>{{ $vendor->state ?: '—' }}</dd></div>
                 <div class="aboutRow"><dt>GST address</dt><dd>{{ $vendor->gst_address ?: '—' }}</dd></div>
-                @if ($canEditVendor)
-                    <div class="aboutRow"><dt>Bank</dt><dd>{{ $vendor->bank_name ?: '—' }}@if ($vendor->branch), {{ $vendor->branch }}@endif</dd></div>
-                    <div class="aboutRow"><dt>Account</dt><dd>{{ $vendor->account_holder ?: '—' }}@if ($vendor->account_number)<br>{{ $vendor->account_number }}@endif @if ($vendor->ifsc)<br><span class="muted">{{ $vendor->ifsc }}</span>@endif</dd></div>
-                @endif
+                <div class="aboutRow"><dt>Bank</dt><dd>{{ $vendor->bank_name ?: '—' }}@if ($vendor->branch), {{ $vendor->branch }}@endif</dd></div>
+                <div class="aboutRow"><dt>Account</dt><dd>{{ $vendor->account_holder ?: '—' }}@if ($vendor->account_number)<br>{{ $vendor->account_number }}@endif @if ($vendor->ifsc)<br><span class="muted">{{ $vendor->ifsc }}</span>@endif</dd></div>
                 <div class="aboutRow"><dt>Note</dt><dd>{!! \App\Support\Linkify::html($vendor->note) !!}</dd></div>
             </dl>
         </section>

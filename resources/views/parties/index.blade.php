@@ -3,10 +3,17 @@
 @section('title', 'Settings - Parties')
 
 @section('settings')
+@php
+    $canAddParty = auth()->user()->allows('parties.add');
+    $canOpenParty = auth()->user()->allowsAny(['parties.edit', 'parties.update']);
+    $canDeleteParty = auth()->user()->allows('parties.delete');
+@endphp
 <section class="card">
     <div class="cardHead">
         <h2>Parties <span class="cardNote">Businesses used on quotations</span></h2>
-        <a class="btn" href="{{ route('parties.create') }}" data-panel="{{ route('parties.create') }}"><i class="fa-solid fa-plus"></i> Add party</a>
+        @if ($canAddParty)
+            <a class="btn" href="{{ route('parties.create') }}" data-panel="{{ route('parties.create') }}"><i class="fa-solid fa-plus"></i> Add party</a>
+        @endif
     </div>
 
     <div class="dirToolbar" data-directory data-noun-one="party" data-noun-many="parties">
@@ -89,11 +96,15 @@
                                 </button>
                                 <div class="rowMenuList" hidden>
                                     <a href="{{ route('parties.show', $party) }}"><i class="fa-solid fa-id-card"></i><span>View profile</span></a>
-                                    <a href="{{ route('parties.edit', $party) }}" data-panel="{{ route('parties.edit', $party) }}"><i class="fa-solid fa-pen"></i><span>Edit</span></a>
+                                    @if ($canOpenParty)
+                                        <a href="{{ route('parties.edit', $party) }}" data-panel="{{ route('parties.edit', $party) }}"><i class="fa-solid fa-pen"></i><span>Edit</span></a>
+                                    @endif
+                                    @if ($canDeleteParty)
                                     <form method="post" action="{{ route('parties.destroy', $party) }}">
                                         @csrf
                                         <button class="is-danger" type="submit" data-confirm="Delete {{ $party->business_name }}?"><i class="fa-solid fa-trash-can"></i><span>Delete</span></button>
                                     </form>
+                                    @endif
                                 </div>
                             </div>
                         </td>

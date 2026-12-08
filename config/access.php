@@ -113,37 +113,45 @@ return [
         'items' => [
             'label' => 'Items',
             'abilities' => [
-                'manage' => [
-                    'label' => 'View, add, edit, hide, and restore items',
-                    'roles' => [
-                        'admin' => true,
-                        'manager' => false,
-                    ],
-                ],
+                'view' => ['label' => 'View the item list', 'roles' => ['admin' => true, 'manager' => false]],
+                'add' => ['label' => 'Add an item', 'roles' => ['admin' => true, 'manager' => false]],
+                'edit' => ['label' => 'Open an item to edit', 'roles' => ['admin' => true, 'manager' => false]],
+                'update' => ['label' => 'Save changes to an item', 'roles' => ['admin' => true, 'manager' => false]],
+                'delete' => ['label' => 'Hide or restore an item', 'roles' => ['admin' => true, 'manager' => false]],
+            ],
+        ],
+        'categories' => [
+            'label' => 'Item categories',
+            'abilities' => [
+                'view' => ['label' => 'View item categories', 'roles' => ['admin' => true, 'manager' => false]],
+                'add' => ['label' => 'Add an item category', 'roles' => ['admin' => true, 'manager' => false]],
+                'edit' => ['label' => 'Open an item category to edit', 'roles' => ['admin' => true, 'manager' => false]],
+                'update' => ['label' => 'Save changes to an item category, including the order', 'roles' => ['admin' => true, 'manager' => false]],
+                'delete' => ['label' => 'Delete an item category', 'roles' => ['admin' => true, 'manager' => false]],
             ],
         ],
         'parties' => [
             'label' => 'Parties',
             'abilities' => [
-                'manage' => [
-                    'label' => 'View, add, edit, and delete parties',
-                    'roles' => [
-                        'admin' => true,
-                        'manager' => false,
-                    ],
-                ],
+                'view' => ['label' => 'View parties', 'roles' => ['admin' => true, 'manager' => false]],
+                'add' => ['label' => 'Add a party', 'roles' => ['admin' => true, 'manager' => false]],
+                'edit' => ['label' => 'Open a party to edit', 'roles' => ['admin' => true, 'manager' => false]],
+                'update' => ['label' => 'Save changes to a party', 'roles' => ['admin' => true, 'manager' => false]],
+                'delete' => ['label' => 'Delete a party', 'roles' => ['admin' => true, 'manager' => false]],
             ],
         ],
         'vendors' => [
             'label' => 'Vendors',
             'abilities' => [
-                'manage' => [
-                    'label' => 'View, add, edit, and delete vendors',
-                    'roles' => [
-                        'admin' => true,
-                        'manager' => false,
-                    ],
-                ],
+                'view' => ['label' => 'View vendors', 'roles' => ['admin' => true, 'manager' => false]],
+                'add' => ['label' => 'Add a vendor', 'roles' => ['admin' => true, 'manager' => false]],
+                'edit' => ['label' => 'Open a vendor to edit', 'roles' => ['admin' => true, 'manager' => false]],
+                'update' => ['label' => 'Save changes to a vendor', 'roles' => ['admin' => true, 'manager' => false]],
+                'delete' => ['label' => 'Delete a vendor', 'roles' => ['admin' => true, 'manager' => false]],
+                'global_add' => ['label' => 'Add a global vendor, including sync from the Google Sheet', 'roles' => ['admin' => true, 'manager' => false]],
+                'global_edit' => ['label' => 'Open a global vendor to edit', 'roles' => ['admin' => true, 'manager' => false]],
+                'global_update' => ['label' => 'Save changes to a global vendor', 'roles' => ['admin' => true, 'manager' => false]],
+                'global_delete' => ['label' => 'Delete a global vendor', 'roles' => ['admin' => true, 'manager' => false]],
             ],
         ],
         'vendor' => [

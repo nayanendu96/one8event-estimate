@@ -5,11 +5,16 @@
 @section('settings')
 @php
     $carryParams = array_filter(['show_hidden' => $showHidden ? 1 : null, 'q' => $searchQuery !== '' ? $searchQuery : null]);
+    $canAdd = auth()->user()->allows('items.add');
+    $canOpen = auth()->user()->allowsAny(['items.edit', 'items.update']);
+    $canDelete = auth()->user()->allows('items.delete');
 @endphp
 <section class="card">
     <div class="cardHead">
         <h2>Items <span class="cardNote">{{ $items->count() }} shown</span></h2>
-        <a class="btn" href="{{ route('items.create', $carryParams) }}" data-panel="{{ route('items.create', $carryParams) }}"><i class="fa-solid fa-plus"></i> Add item</a>
+        @if ($canAdd)
+            <a class="btn" href="{{ route('items.create', $carryParams) }}" data-panel="{{ route('items.create', $carryParams) }}"><i class="fa-solid fa-plus"></i> Add item</a>
+        @endif
     </div>
 
     <div class="dirToolbar">
@@ -51,7 +56,7 @@
             <tbody>
                 @forelse ($items as $item)
                     @php $isHidden = (int) $item->is_hidden === 1; @endphp
-                    <tr class="{{ $isHidden ? 'is-muted' : 'dirRow' }}" @unless ($isHidden) data-panel="{{ route('items.edit', array_merge(['id' => $item->id], $carryParams)) }}" @endunless>
+                    <tr class="{{ $isHidden ? 'is-muted' : 'dirRow' }}" @if (!$isHidden && $canOpen) data-panel="{{ route('items.edit', array_merge(['id' => $item->id], $carryParams)) }}" @endif>
                         <td>
                             <div class="entityName">{{ $item->item_name }}</div>
                             @if ($isHidden)
@@ -64,29 +69,37 @@
                         <td class="num">{{ $item->b2b_rate !== '' && $item->b2b_rate !== null ? $item->b2b_rate : '—' }}</td>
                         <td class="num">{{ $item->d2c_rate !== '' && $item->d2c_rate !== null ? $item->d2c_rate : '—' }}</td>
                         <td class="actionsCell">
+                            @if (($isHidden && $canDelete) || (!$isHidden && ($canOpen || $canDelete)))
                             <div class="rowMenu">
                                 <button type="button" class="iconBtn rowMenuBtn" aria-label="Actions" aria-haspopup="true" aria-expanded="false">
                                     <i class="fa-solid fa-ellipsis-vertical"></i>
                                 </button>
                                 <div class="rowMenuList" hidden>
                                     @if ($isHidden)
+                                        @if ($canDelete)
                                         <form method="post" action="{{ route('items.restore', $item->id) }}">
                                             @csrf
                                             @if ($showHidden)<input type="hidden" name="show_hidden" value="1">@endif
                                             @if ($searchQuery !== '')<input type="hidden" name="q" value="{{ $searchQuery }}">@endif
                                             <button type="submit"><i class="fa-solid fa-rotate-left"></i><span>Restore</span></button>
                                         </form>
+                                        @endif
                                     @else
-                                        <a href="{{ route('items.edit', array_merge(['id' => $item->id], $carryParams)) }}" data-panel="{{ route('items.edit', array_merge(['id' => $item->id], $carryParams)) }}"><i class="fa-solid fa-pen"></i><span>Edit</span></a>
+                                        @if ($canOpen)
+                                            <a href="{{ route('items.edit', array_merge(['id' => $item->id], $carryParams)) }}" data-panel="{{ route('items.edit', array_merge(['id' => $item->id], $carryParams)) }}"><i class="fa-solid fa-pen"></i><span>Edit</span></a>
+                                        @endif
+                                        @if ($canDelete)
                                         <form method="post" action="{{ route('items.hide', $item->id) }}">
                                             @csrf
                                             @if ($showHidden)<input type="hidden" name="show_hidden" value="1">@endif
                                             @if ($searchQuery !== '')<input type="hidden" name="q" value="{{ $searchQuery }}">@endif
                                             <button class="is-danger" type="submit" data-confirm="Hide this item from the list? It will no longer appear in autocomplete."><i class="fa-solid fa-eye-slash"></i><span>Hide</span></button>
                                         </form>
+                                        @endif
                                     @endif
                                 </div>
                             </div>
+                            @endif
                         </td>
                     </tr>
                 @empty

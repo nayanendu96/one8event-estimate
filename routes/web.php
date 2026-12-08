@@ -87,43 +87,48 @@ Route::middleware('auth')->group(function () {
             ->name('api.parties.contacts.store');
     });
 
-    Route::middleware('access:parties.manage')->group(function () {
+    $partyAccess = 'parties.view,parties.add,parties.edit,parties.update,parties.delete';
+    $vendorAccess = 'vendors.view,vendors.add,vendors.edit,vendors.update,vendors.delete,vendors.global_add,vendors.global_edit,vendors.global_update,vendors.global_delete';
+    $categoryAccess = 'categories.view,categories.add,categories.edit,categories.update,categories.delete';
+    $itemAccess = 'items.view,items.add,items.edit,items.update,items.delete';
+
+    Route::middleware('access:'.$partyAccess)->group(function () {
         Route::get('/parties', [PartyController::class, 'index'])->name('parties.index');
-        Route::get('/parties/create', [PartyController::class, 'create'])->name('parties.create');
+        Route::get('/parties/create', [PartyController::class, 'create'])->middleware('access:parties.add')->name('parties.create');
         Route::get('/parties/{party}', [PartyController::class, 'show'])->whereNumber('party')->name('parties.show');
-        Route::post('/parties', [PartyController::class, 'store'])->name('parties.store');
-        Route::get('/parties/{party}/edit', [PartyController::class, 'edit'])->name('parties.edit');
-        Route::patch('/parties/{party}', [PartyController::class, 'update'])->name('parties.update');
-        Route::post('/parties/{party}/delete', [PartyController::class, 'destroy'])->name('parties.destroy');
+        Route::post('/parties', [PartyController::class, 'store'])->middleware('access:parties.add')->name('parties.store');
+        Route::get('/parties/{party}/edit', [PartyController::class, 'edit'])->middleware('access:parties.edit,parties.update')->name('parties.edit');
+        Route::patch('/parties/{party}', [PartyController::class, 'update'])->middleware('access:parties.update')->name('parties.update');
+        Route::post('/parties/{party}/delete', [PartyController::class, 'destroy'])->middleware('access:parties.delete')->name('parties.destroy');
     });
 
-    Route::middleware('access:vendors.manage')->group(function () {
+    Route::middleware('access:'.$vendorAccess)->group(function () {
         Route::get('/vendors', [VendorMasterController::class, 'index'])->name('vendors.index');
-        Route::get('/vendors/create', [VendorMasterController::class, 'create'])->name('vendors.create');
-        Route::post('/vendors/sync-sheet', [VendorMasterController::class, 'syncSheet'])->name('vendors.sync-sheet');
+        Route::get('/vendors/create', [VendorMasterController::class, 'create'])->middleware('access:vendors.add')->name('vendors.create');
+        Route::post('/vendors/sync-sheet', [VendorMasterController::class, 'syncSheet'])->middleware('access:vendors.global_add,vendors.global_update')->name('vendors.sync-sheet');
         Route::get('/vendors/{vendor}', [VendorMasterController::class, 'show'])->whereNumber('vendor')->name('vendors.show');
-        Route::post('/vendors', [VendorMasterController::class, 'store'])->name('vendors.store');
-        Route::get('/vendors/{vendor}/edit', [VendorMasterController::class, 'edit'])->name('vendors.edit');
-        Route::patch('/vendors/{vendor}', [VendorMasterController::class, 'update'])->name('vendors.update');
-        Route::post('/vendors/{vendor}/delete', [VendorMasterController::class, 'destroy'])->name('vendors.destroy');
+        Route::post('/vendors', [VendorMasterController::class, 'store'])->middleware('access:vendors.add')->name('vendors.store');
+        Route::get('/vendors/{vendor}/edit', [VendorMasterController::class, 'edit'])->middleware('access:vendors.edit,vendors.update,vendors.global_edit,vendors.global_update')->name('vendors.edit');
+        Route::patch('/vendors/{vendor}', [VendorMasterController::class, 'update'])->middleware('access:vendors.update,vendors.global_update')->name('vendors.update');
+        Route::post('/vendors/{vendor}/delete', [VendorMasterController::class, 'destroy'])->middleware('access:vendors.delete,vendors.global_delete')->name('vendors.destroy');
     });
 
-    Route::middleware('access:items.manage')->group(function () {
+    Route::middleware('access:'.$categoryAccess)->group(function () {
         Route::get('/categories', [CategoryController::class, 'index'])->name('categories.index');
-        Route::post('/categories/reorder', [CategoryController::class, 'reorder'])->name('categories.reorder');
-        Route::get('/categories/create', [CategoryController::class, 'create'])->name('categories.create');
-        Route::post('/categories', [CategoryController::class, 'store'])->name('categories.store');
-        Route::get('/categories/{category}/edit', [CategoryController::class, 'edit'])->whereNumber('category')->name('categories.edit');
-        Route::post('/categories/{category}', [CategoryController::class, 'update'])->whereNumber('category')->name('categories.update');
-        Route::post('/categories/{category}/delete', [CategoryController::class, 'destroy'])->whereNumber('category')->name('categories.destroy');
+        Route::post('/categories/reorder', [CategoryController::class, 'reorder'])->middleware('access:categories.update')->name('categories.reorder');
+        Route::get('/categories/create', [CategoryController::class, 'create'])->middleware('access:categories.add')->name('categories.create');
+        Route::post('/categories', [CategoryController::class, 'store'])->middleware('access:categories.add')->name('categories.store');
+        Route::get('/categories/{category}/edit', [CategoryController::class, 'edit'])->whereNumber('category')->middleware('access:categories.edit,categories.update')->name('categories.edit');
+        Route::post('/categories/{category}', [CategoryController::class, 'update'])->whereNumber('category')->middleware('access:categories.update')->name('categories.update');
+        Route::post('/categories/{category}/delete', [CategoryController::class, 'destroy'])->whereNumber('category')->middleware('access:categories.delete')->name('categories.destroy');
     });
 
-    Route::get('/items', [ItemController::class, 'index'])->middleware('access:items.manage')->name('items.index');
-    Route::get('/items/create', [ItemController::class, 'create'])->middleware('access:items.manage')->name('items.create');
-    Route::get('/items/{id}/edit', [ItemController::class, 'edit'])->whereNumber('id')->middleware('access:items.manage')->name('items.edit');
-    Route::post('/items', [ItemController::class, 'save'])->middleware('access:items.manage')->name('items.save');
-    Route::post('/items/{id}/hide', [ItemController::class, 'hide'])->whereNumber('id')->middleware('access:items.manage')->name('items.hide');
-    Route::post('/items/{id}/restore', [ItemController::class, 'restore'])->whereNumber('id')->middleware('access:items.manage')->name('items.restore');
+    Route::get('/items', [ItemController::class, 'index'])->middleware('access:'.$itemAccess)->name('items.index');
+    Route::get('/items/create', [ItemController::class, 'create'])->middleware('access:items.add')->name('items.create');
+    Route::get('/items/{id}/edit', [ItemController::class, 'edit'])->whereNumber('id')->middleware('access:items.edit,items.update')->name('items.edit');
+    Route::post('/items', [ItemController::class, 'save'])->middleware('access:items.add,items.update')->name('items.save');
+    Route::post('/items/{id}/hide', [ItemController::class, 'hide'])->whereNumber('id')->middleware('access:items.delete')->name('items.hide');
+    Route::post('/items/{id}/restore', [ItemController::class, 'restore'])->whereNumber('id')->middleware('access:items.delete')->name('items.restore');
 
     Route::middleware('access:planning.manage')->group(function () {
         Route::get('/planning', [PlanningController::class, 'index'])->name('planning.index');

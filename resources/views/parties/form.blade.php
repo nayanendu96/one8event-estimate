@@ -89,13 +89,19 @@
 @endsection
 
 @section('formFooter')
-    @if ($party->exists)
+    @php
+        $canSaveParty = $party->exists ? auth()->user()->allows('parties.update') : auth()->user()->allows('parties.add');
+        $canDeleteParty = $party->exists && auth()->user()->allows('parties.delete');
+    @endphp
+    @if ($canDeleteParty)
         <button class="btn danger" type="submit" form="recordDeleteForm" data-confirm="Delete {{ $party->business_name }}?">Delete</button>
     @endif
     <span class="spacer"></span>
     <a class="btn secondary" href="{{ route('parties.index') }}" data-panel-close>Cancel</a>
-    <button class="btn" type="submit" form="recordForm">{{ $party->exists ? 'Save changes' : 'Add party' }}</button>
-    @if ($party->exists)
+    @if ($canSaveParty)
+        <button class="btn" type="submit" form="recordForm">{{ $party->exists ? 'Save changes' : 'Add party' }}</button>
+    @endif
+    @if ($canDeleteParty)
         <form id="recordDeleteForm" method="post" action="{{ route('parties.destroy', $party) }}">@csrf</form>
     @endif
 @endsection

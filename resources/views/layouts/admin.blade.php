@@ -17,10 +17,11 @@
     @php
         $account = auth()->user();
         $canUsers = $account->allows('users.manage');
-        $canItems = $account->allows('items.manage');
-        $canParties = $account->allows('parties.manage');
-        $canVendors = $account->allows('vendors.manage');
-        $canSettings = $canUsers || $canItems || $canParties || $canVendors;
+        $canItems = $account->allowsAny(\App\Support\Access::actions('items'));
+        $canParties = $account->allowsAny(\App\Support\Access::actions('parties'));
+        $canVendors = $account->allowsAny(array_merge(\App\Support\Access::actions('vendors'), ['vendors.global_add', 'vendors.global_edit', 'vendors.global_update', 'vendors.global_delete']));
+        $canCategories = $account->allowsAny(\App\Support\Access::actions('categories'));
+        $canSettings = $canUsers || $canItems || $canParties || $canVendors || $canCategories;
         $canPlanning = $account->allows('planning.manage');
         $canEstimateList = $account->allows('estimates.list');
         $canEstimateCreate = $account->allows('estimates.create');

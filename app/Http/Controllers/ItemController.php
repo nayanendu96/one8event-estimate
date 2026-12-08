@@ -69,11 +69,11 @@ class ItemController extends Controller
     {
         EstimateBridge::actingAs(Auth::user());
 
-        if (!Auth::user()->allows('items.manage')) {
+        $id = (int) $request->input('id', 0);
+
+        if (!Auth::user()->allows($id > 0 ? 'items.update' : 'items.add')) {
             abort(403);
         }
-
-        $id = (int) $request->input('id', 0);
         $itemName = trim((string) $request->input('item_name', ''));
         $unit = trim((string) $request->input('unit', ''));
         $b2bRate = trim((string) $request->input('b2b_rate', ''));
@@ -141,7 +141,7 @@ class ItemController extends Controller
     {
         EstimateBridge::actingAs(Auth::user());
 
-        if (!Auth::user()->allows('items.manage')) {
+        if (!Auth::user()->allows('items.delete')) {
             abort(403);
         }
 
@@ -165,7 +165,7 @@ class ItemController extends Controller
     {
         EstimateBridge::actingAs(Auth::user());
 
-        if (!Auth::user()->allows('items.manage')) {
+        if (!Auth::user()->allows('items.delete')) {
             abort(403);
         }
 

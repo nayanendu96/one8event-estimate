@@ -30,7 +30,9 @@
                 @if ($phoneForCall)
                     <a class="quickAction" href="tel:{{ preg_replace('/[^0-9+]/', '', $phoneForCall) }}"><i class="fa-solid fa-phone"></i>Call</a>
                 @endif
-                <a class="quickAction" href="{{ route('parties.edit', $party) }}" data-panel="{{ route('parties.edit', $party) }}"><i class="fa-solid fa-pen"></i>Edit</a>
+                @if (auth()->user()->allowsAny(['parties.edit', 'parties.update']))
+                    <a class="quickAction" href="{{ route('parties.edit', $party) }}" data-panel="{{ route('parties.edit', $party) }}"><i class="fa-solid fa-pen"></i>Edit</a>
+                @endif
                 @if (auth()->user()->allows('estimates.create'))
                     <a class="quickAction" href="{{ route('estimate.editor') }}"><i class="fa-solid fa-file-circle-plus"></i>Quotation</a>
                 @endif

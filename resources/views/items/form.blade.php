@@ -61,13 +61,19 @@
 @endsection
 
 @section('formFooter')
-    @if ($item->exists)
+    @php
+        $canSaveItem = $item->exists ? auth()->user()->allows('items.update') : auth()->user()->allows('items.add');
+        $canHideItem = $item->exists && auth()->user()->allows('items.delete');
+    @endphp
+    @if ($canHideItem)
         <button class="btn danger" type="submit" form="recordHideForm" data-confirm="Hide this item from the list? It will no longer appear in autocomplete.">Hide item</button>
     @endif
     <span class="spacer"></span>
     <a class="btn secondary" href="{{ route('items.index') }}" data-panel-close>Cancel</a>
-    <button class="btn" type="submit" form="recordForm">{{ $item->exists ? 'Save changes' : 'Add item' }}</button>
-    @if ($item->exists)
+    @if ($canSaveItem)
+        <button class="btn" type="submit" form="recordForm">{{ $item->exists ? 'Save changes' : 'Add item' }}</button>
+    @endif
+    @if ($canHideItem)
         <form id="recordHideForm" method="post" action="{{ route('items.hide', $item->id) }}">
             @csrf
             @if (!empty($carry['show_hidden']))<input type="hidden" name="show_hidden" value="1">@endif

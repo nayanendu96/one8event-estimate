@@ -53,5 +53,5 @@
         </div>
     </section>
 </form>
-<p class="infoStrip"><i class="fa-solid fa-shield-halved"></i> Everyone with a role gets the same permissions. New modules are added in <code>config/access.php</code> and show up in this table.</p>
+<p class="infoStrip"><i class="fa-solid fa-shield-halved"></i> Everyone with a role gets the same permissions. Open to edit only opens the form. Save changes is what writes it, so a role can add without being able to edit. Global vendor actions are separate from local vendors. Sheet sync needs add or save on global vendors.</p>
 @endsection
