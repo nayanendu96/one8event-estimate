@@ -1692,6 +1692,19 @@ tr[hidden] { display: none; }
 .permTable .moduleRow:hover td { background: #f1f3fa; }
 
 .dirRow { cursor: pointer; }
+.dragCell { width: 36px; padding-right: 0; }
+.dragHandle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    color: var(--muted);
+    cursor: grab;
+}
+.dragHandle:active { cursor: grabbing; }
+tr.is-dragging { opacity: 0.45; }
+.entity[data-panel] { cursor: pointer; }
 tr.is-muted .entityName { color: var(--muted); }
 
 .panelFoot .btn[disabled] { opacity: 0.6; cursor: wait; }

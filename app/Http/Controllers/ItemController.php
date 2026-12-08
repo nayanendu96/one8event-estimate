@@ -2,10 +2,12 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\EstimateCategory;
 use App\Models\EstimateItem;
 use App\Services\EstimateBridge;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Validation\Rule;
 
 class ItemController extends Controller
 {
@@ -23,6 +25,7 @@ class ItemController extends Controller
         $searchQuery = trim((string) $request->query('q', ''));
 
         $items = EstimateItem::query()
+            ->with('category')
             ->when(!$showHidden, fn ($query) => $query->where('is_hidden', 0))
             ->when($searchQuery !== '', fn ($query) => $query->where('item_name', 'like', '%'.$searchQuery.'%'))
             ->orderBy('item_name')
@@ -42,6 +45,7 @@ class ItemController extends Controller
         return view('items.form', [
             'item' => new EstimateItem(),
             'carry' => $this->carry($request),
+            'categories' => $this->categories(),
         ]);
     }
 
@@ -57,6 +61,7 @@ class ItemController extends Controller
         return view('items.form', [
             'item' => $item,
             'carry' => $this->carry($request),
+            'categories' => $this->categories(),
         ]);
     }
 
@@ -75,12 +80,19 @@ class ItemController extends Controller
         $d2cRate = trim((string) $request->input('d2c_rate', ''));
         $b2vRate = trim((string) $request->input('b2v_rate', ''));
 
-        $request->merge(['item_name' => $itemName]);
+        $request->merge([
+            'item_name' => $itemName,
+            'category_id' => (int) $request->input('category_id', 0),
+        ]);
         $request->validate([
             'item_name' => ['required', 'string', 'max:255'],
+            'category_id' => ['required', 'integer', Rule::exists('estimate_category', 'id')],
         ], [
             'item_name.required' => 'Enter the item name.',
+            'category_id.required' => 'Choose a category.',
+            'category_id.exists' => 'Choose a category.',
         ]);
+        $categoryId = (int) $request->input('category_id');
 
         $conn = EstimateBridge::connection();
 
@@ -103,6 +115,7 @@ class ItemController extends Controller
                 ->where('is_hidden', 0)
                 ->update([
                     'item_name' => $itemName,
+                    'category_id' => $categoryId,
                     'unit' => $unit,
                     'b2b_rate' => $b2bRate,
                     'd2c_rate' => $d2cRate,
@@ -112,6 +125,7 @@ class ItemController extends Controller
         } else {
             EstimateItem::query()->create([
                 'item_name' => $itemName,
+                'category_id' => $categoryId,
                 'unit' => $unit,
                 'b2b_rate' => $b2bRate,
                 'd2c_rate' => $d2cRate,
@@ -169,6 +183,11 @@ class ItemController extends Controller
         }
 
         return $this->redirectToIndex($request);
+    }
+
+    private function categories()
+    {
+        return EstimateCategory::query()->orderBy('sort_order')->orderBy('id')->get(['id', 'name']);
     }
 
     private function ensureTable(): void

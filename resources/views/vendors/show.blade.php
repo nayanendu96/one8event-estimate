@@ -57,7 +57,7 @@
                     <div class="aboutRow"><dt>Bank</dt><dd>{{ $vendor->bank_name ?: '—' }}@if ($vendor->branch), {{ $vendor->branch }}@endif</dd></div>
                     <div class="aboutRow"><dt>Account</dt><dd>{{ $vendor->account_holder ?: '—' }}@if ($vendor->account_number)<br>{{ $vendor->account_number }}@endif @if ($vendor->ifsc)<br><span class="muted">{{ $vendor->ifsc }}</span>@endif</dd></div>
                 @endif
-                <div class="aboutRow"><dt>Note</dt><dd>{{ $vendor->note ?: '—' }}</dd></div>
+                <div class="aboutRow"><dt>Note</dt><dd>{!! \App\Support\Linkify::html($vendor->note) !!}</dd></div>
             </dl>
         </section>
     </div>

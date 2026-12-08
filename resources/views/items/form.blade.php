@@ -20,6 +20,16 @@
     @endif
 
     <h2 class="sectionTitle">Item</h2>
+    <label class="field">
+        <span>Category</span>
+        <select name="category_id" required>
+            <option value="">Select category</option>
+            @foreach ($categories as $category)
+                <option value="{{ $category->id }}" @selected((string) old('category_id', $item->category_id) === (string) $category->id)>{{ $category->name }}</option>
+            @endforeach
+        </select>
+        @error('category_id') <span class="formError">{{ $message }}</span> @enderror
+    </label>
     <div class="fieldGrid">
         <label class="field">
             <span>Item name</span>

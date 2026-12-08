@@ -48,7 +48,7 @@ class VendorMasterController extends Controller
         return view('vendors.index', [
             'vendors' => $vendors,
             'usage' => $usage,
-            'categories' => EstimateCategory::query()->orderBy('id')->get(['id', 'name']),
+            'categories' => EstimateCategory::query()->orderBy('sort_order')->orderBy('id')->get(['id', 'name']),
             'scope' => $scope,
             'sheetLastSync' => AppSetting::read('vendors.sheet_last_sync'),
             'sheetLastError' => AppSetting::read('vendors.sheet_last_error'),
@@ -255,7 +255,7 @@ class VendorMasterController extends Controller
             'vendor' => $vendor,
             'states' => GstStates::names(),
             'stateCodes' => GstStates::byCode(),
-            'categories' => EstimateCategory::query()->orderBy('id')->get(['id', 'name']),
+            'categories' => EstimateCategory::query()->orderBy('sort_order')->orderBy('id')->get(['id', 'name']),
         ];
     }
 
