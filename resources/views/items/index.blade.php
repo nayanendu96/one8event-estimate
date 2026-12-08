@@ -40,6 +40,7 @@
             <thead>
                 <tr>
                     <th>Item</th>
+                    <th>Category</th>
                     <th>Unit</th>
                     <th class="num">B2B rate</th>
                     <th class="num">D2C rate</th>
@@ -57,6 +58,7 @@
                                 <span class="badge is-hidden">Hidden</span>
                             @endif
                         </td>
+                        <td>{{ $item->category->name ?? '—' }}</td>
                         <td>{{ $item->unit ?: '—' }}</td>
                         <td class="num">{{ $item->b2b_rate !== '' && $item->b2b_rate !== null ? $item->b2b_rate : '—' }}</td>
                         <td class="num">{{ $item->d2c_rate !== '' && $item->d2c_rate !== null ? $item->d2c_rate : '—' }}</td>
@@ -89,12 +91,12 @@
                     </tr>
                 @empty
                     <tr>
-                        <td colspan="6" class="empty">No items found.</td>
+                        <td colspan="7" class="empty">No items found.</td>
                     </tr>
                 @endforelse
             </tbody>
         </table>
     </div>
 </section>
-<p class="infoStrip"><i class="fa-solid fa-circle-info"></i> These items appear as suggestions when a quotation is created. Hidden items stay out of the suggestions but can be restored.</p>
+<p class="infoStrip"><i class="fa-solid fa-circle-info"></i> Each item belongs to a category. Choosing it on a quotation files it under that heading, in the category order. Hidden items stay out of the suggestions but can be restored.</p>
 @endsection

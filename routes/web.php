@@ -108,6 +108,7 @@ Route::middleware('auth')->group(function () {
 
     Route::middleware('access:items.manage')->group(function () {
         Route::get('/categories', [CategoryController::class, 'index'])->name('categories.index');
+        Route::post('/categories/reorder', [CategoryController::class, 'reorder'])->name('categories.reorder');
         Route::get('/categories/create', [CategoryController::class, 'create'])->name('categories.create');
         Route::post('/categories', [CategoryController::class, 'store'])->name('categories.store');
         Route::get('/categories/{category}/edit', [CategoryController::class, 'edit'])->whereNumber('category')->name('categories.edit');

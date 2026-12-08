@@ -1811,6 +1811,156 @@
         activeSuggestInput = null;
     }
 
+    function categoryRecord(categoryId) {
+        var key = String(categoryId);
+
+        for (var i = 0; i < categories.length; i++) {
+            if (String(categories[i].id) === key) {
+                return categories[i];
+            }
+        }
+
+        return null;
+    }
+
+    function categorySortValue(categoryId) {
+        var record = categoryRecord(categoryId);
+
+        if (!record) {
+            return 1000000;
+        }
+
+        return record.sort != null ? Number(record.sort) : 0;
+    }
+
+    function findGroupByCategory(table, categoryId) {
+        var found = null;
+        var key = String(categoryId);
+
+        table.querySelectorAll('tbody.estimate-group').forEach(function (group) {
+            if (found) {
+                return;
+            }
+
+            var select = group.querySelector('.categorySelect');
+
+            if (select && String(select.value) === key) {
+                found = group;
+            }
+        });
+
+        return found;
+    }
+
+    function insertGroupInOrder(table, group, categoryId) {
+        var sort = categorySortValue(categoryId);
+        var groups = table.querySelectorAll('tbody.estimate-group');
+        var before = null;
+
+        groups.forEach(function (existing) {
+            if (before) {
+                return;
+            }
+
+            var select = existing.querySelector('.categorySelect');
+            var existingId = select ? select.value : '';
+
+            if (existingId !== '' && categorySortValue(existingId) > sort) {
+                before = existing;
+            }
+        });
+
+        if (!before) {
+            groups.forEach(function (existing) {
+                if (before) {
+                    return;
+                }
+
+                var select = existing.querySelector('.categorySelect');
+
+                if (select && select.value === '') {
+                    before = existing;
+                }
+            });
+        }
+
+        var addGroupRow = getAddGroupRow(table);
+
+        if (before) {
+            table.insertBefore(group, before);
+        } else if (addGroupRow) {
+            table.insertBefore(group, addGroupRow);
+        }
+    }
+
+    function rowHasContent(row) {
+        var name = row.querySelector('.itemNameInput');
+
+        return !!row._selectedItem || (name && String(name.value || '').trim() !== '');
+    }
+
+    function placeItemInCategory(row, item, table) {
+        var record = item && item.category_id ? categoryRecord(item.category_id) : null;
+
+        if (!record || !table) {
+            return;
+        }
+
+        var target = findGroupByCategory(table, record.id);
+        var fresh = false;
+
+        if (!target) {
+            target = buildEstimateGroup();
+            var select = target.querySelector('.categorySelect');
+
+            if (select) {
+                select.value = String(record.id);
+            }
+
+            insertGroupInOrder(table, target, record.id);
+            fresh = true;
+        }
+
+        var source = row.closest('tbody.estimate-group');
+
+        if (source !== target) {
+            var addRowTr = target.querySelector('tr.add-row-tr');
+
+            if (addRowTr) {
+                addRowTr.parentNode.insertBefore(row, addRowTr);
+            }
+
+            if (fresh) {
+                target.querySelectorAll('tr.item-row').forEach(function (other) {
+                    if (other !== row && !rowHasContent(other)) {
+                        other.remove();
+                    }
+                });
+            }
+
+            if (source) {
+                var content = false;
+
+                source.querySelectorAll('tr.item-row').forEach(function (other) {
+                    if (rowHasContent(other)) {
+                        content = true;
+                    }
+                });
+
+                var sourceSelect = source.querySelector('.categorySelect');
+                var sourceCategory = sourceSelect ? String(sourceSelect.value || '') : '';
+
+                if (!content && sourceCategory === '') {
+                    source.remove();
+                } else if (!source.querySelector('tr.item-row')) {
+                    addRow(source, table);
+                }
+            }
+        }
+
+        updateFooterTotals(table);
+    }
+
     function applyItemSelection(row, item, table) {
         var fields = getRowFields(row);
 
@@ -1837,6 +1987,7 @@
         }
 
         recalculateFromRow(row, table);
+        placeItemInCategory(row, item, table);
     }
 
     function renderSuggestList(listEl, items) {
@@ -1852,6 +2003,7 @@
             html +=
                 '<button type="button" class="itemSuggestOption" data-item-id="' + item.id + '" title="' + escapeAttr(item.item_name) + '">' +
                     escapeHtml(item.item_name) +
+                    (item.category_name ? '<span class="itemSuggestMeta">' + escapeHtml(item.category_name) + '</span>' : '') +
                 '</button>';
         });
 

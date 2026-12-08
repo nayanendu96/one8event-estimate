@@ -218,9 +218,14 @@ class EstimatePageController extends Controller
         }
 
         $categories = EstimateCategory::query()
+            ->orderBy('sort_order')
             ->orderBy('id')
-            ->get(['id', 'name'])
-            ->map(fn ($category) => ['id' => $category->id, 'name' => $category->name])
+            ->get(['id', 'name', 'sort_order'])
+            ->map(fn ($category) => [
+                'id' => $category->id,
+                'name' => $category->name,
+                'sort' => (int) $category->sort_order,
+            ])
             ->all();
 
         if (!$hideRates && !empty($estimateData)) {

@@ -1139,6 +1139,14 @@ textarea.itemDescriptionInput {
   background: #dceafe;
   outline: none;
 }
+.itemSuggestMeta {
+  display: block;
+  margin-top: 2px;
+  font-size: 11px;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: #6b7280;
+}
 .txtfld {
     border: 0px solid black;
     width: 100%;

@@ -823,6 +823,20 @@ function estimate_ensure_item_table($conn)
         $conn->query('ALTER TABLE estimate_item ADD COLUMN b2v_rate VARCHAR(64) DEFAULT NULL AFTER d2c_rate');
     }
 
+    $itemCategoryCheck = $conn->query("SHOW COLUMNS FROM estimate_item LIKE 'category_id'");
+
+    if ($itemCategoryCheck && $itemCategoryCheck->num_rows === 0) {
+        $conn->query('ALTER TABLE estimate_item ADD COLUMN category_id INT UNSIGNED NULL DEFAULT NULL');
+        $conn->query('ALTER TABLE estimate_item ADD INDEX estimate_item_category_id_index (category_id)');
+    }
+
+    $sortCheck = $conn->query("SHOW COLUMNS FROM estimate_category LIKE 'sort_order'");
+
+    if ($sortCheck && $sortCheck->num_rows === 0) {
+        $conn->query('ALTER TABLE estimate_category ADD COLUMN sort_order INT UNSIGNED NOT NULL DEFAULT 0');
+        $conn->query('UPDATE estimate_category SET sort_order = id');
+    }
+
     return true;
 }
 

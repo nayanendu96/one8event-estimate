@@ -275,7 +275,11 @@ class GlobalVendorSheetSync
             return (int) $existing->id;
         }
 
-        $created = EstimateCategory::query()->create(['name' => $normalized]);
+        $next = (int) EstimateCategory::query()->max('sort_order') + 1;
+        $created = EstimateCategory::query()->create([
+            'name' => $normalized,
+            'sort_order' => $next,
+        ]);
 
         return (int) $created->id;
     }
