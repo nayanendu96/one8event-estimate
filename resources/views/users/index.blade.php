@@ -88,6 +88,12 @@
                                 </button>
                                 <div class="rowMenuList" hidden>
                                     <a href="{{ route('users.edit', $user) }}" data-panel="{{ route('users.edit', $user) }}"><i class="fa-solid fa-pen"></i><span>Edit</span></a>
+                                    @if (auth()->user()->isAdmin() && !session()->has('impersonator_id') && $user->has_login && $user->is_active && auth()->id() !== $user->id)
+                                        <form method="post" action="{{ route('users.impersonate', $user) }}">
+                                            @csrf
+                                            <button type="submit" data-confirm="Sign in as {{ $user->name }}?"><i class="fa-solid fa-right-to-bracket"></i><span>Log in as</span></button>
+                                        </form>
+                                    @endif
                                     @unless ($locksAdmin)
                                         <form method="post" action="{{ route('users.active', $user) }}">
                                             @csrf
