@@ -68,7 +68,9 @@
                         <span class="title" style="display:block">{{ $item['company'] }}</span>
                         <span class="sub">{{ $item['number'] }}@if ($item['amount']) · {{ $item['amount'] }}@endif</span>
                     </span>
-                    <span class="badge {{ $item['status'] === 'accepted' ? 'is-success' : ($item['status'] === 'rejected' ? 'is-danger' : 'is-info') }}">{{ $item['statusLabel'] }}</span>
+                    @if (auth()->user()->isAdmin())
+                        <span class="badge {{ $item['status'] === 'accepted' ? 'is-success' : ($item['status'] === 'rejected' ? 'is-danger' : 'is-info') }}">{{ $item['statusLabel'] }}</span>
+                    @endif
                     <span class="when">{{ $item['when'] }}</span>
                 </a>
             @empty
@@ -81,7 +83,7 @@
         <section class="card">
             <div class="cardHead">
                 <h2>Upcoming events</h2>
-                <a href="{{ auth()->user()->isManager() ? route('estimates.manager') : route('estimates.index', ['tab' => 'accepted', 'range' => 'upcoming']) }}">View all</a>
+                <a href="{{ $upcomingUrl }}">View all</a>
             </div>
             @forelse ($upcoming as $event)
                 <a class="listRow" href="{{ $event['url'] }}">

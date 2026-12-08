@@ -105,14 +105,17 @@ class EstimatePageController extends Controller
         ]);
     }
 
-    public function managerIndex()
+    public function managerIndex(Request $request)
     {
         EstimateBridge::actingAs(Auth::user());
         $conn = $this->connection();
 
+        $activeTab = estimate_workflow_status_normalize((string) $request->query('tab', 'open'));
+        $tabCounts = ['open' => 0, 'accepted' => 0, 'rejected' => 0];
+        $allEstimates = [];
         $estimates = [];
         $result = $conn->query(
-            'SELECT id, quotation_number, company_name, created_at, updated_at
+            'SELECT id, quotation_number, company_name, workflow_status, data, created_at, updated_at
              FROM estimates
              WHERE is_deleted = 0
              ORDER BY COALESCE(created_at, updated_at) DESC'
@@ -120,14 +123,35 @@ class EstimatePageController extends Controller
 
         if ($result) {
             while ($row = $result->fetch_assoc()) {
-                $estimates[] = $row;
+                $allEstimates[] = $row;
             }
+        }
+
+        foreach ($allEstimates as $estimateRow) {
+            $status = estimate_workflow_status_normalize($estimateRow['workflow_status'] ?? 'open');
+            $tabCounts[$status]++;
+        }
+
+        foreach ($allEstimates as $estimateRow) {
+            $status = estimate_workflow_status_normalize($estimateRow['workflow_status'] ?? 'open');
+
+            if ($status === $activeTab) {
+                $estimates[] = $estimateRow;
+            }
+        }
+
+        if ($activeTab === 'accepted' || $activeTab === 'rejected') {
+            $estimates = estimate_sort_estimates_by_event_date($estimates);
         }
 
         $conn->close();
 
         return view('estimates.manager', [
+            'activeTab' => $activeTab,
+            'tabCounts' => $tabCounts,
+            'allEstimates' => $allEstimates,
             'estimates' => $estimates,
+            'todayIst' => (new DateTimeImmutable('now', new DateTimeZone('Asia/Kolkata')))->format('Y-m-d'),
             'parties' => $this->quotationParties(),
         ]);
     }
