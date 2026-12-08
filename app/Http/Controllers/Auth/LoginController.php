@@ -40,7 +40,7 @@ class LoginController extends Controller
                 ->onlyInput('username');
         }
 
-        Auth::login($user);
+        Auth::login($user, true);
         $request->session()->regenerate();
 
         return redirect()->intended(route('home'));

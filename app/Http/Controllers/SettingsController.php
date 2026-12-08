@@ -3,9 +3,12 @@
 namespace App\Http\Controllers;
 
 use App\Models\AppSetting;
+use App\Models\User;
+use App\Support\Access;
 use App\Support\GoogleLogin;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Validation\Rule;
 
 class SettingsController extends Controller
 {
@@ -37,6 +40,8 @@ class SettingsController extends Controller
             'hasSecret' => GoogleLogin::clientSecret() !== null,
             'domain' => AppSetting::read('google.domain'),
             'redirectUri' => GoogleLogin::redirectUri(),
+            'members' => User::query()->where('has_login', true)->orderBy('name')->get(),
+            'roles' => Access::roles(),
         ]);
     }
 
@@ -74,5 +79,45 @@ class SettingsController extends Controller
         }
 
         return redirect()->route('settings.login')->with('status', 'Sign-in settings saved.');
+    }
+
+    public function storeMember(Request $request)
+    {
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:255'],
+            'email' => ['required', 'email:rfc', 'max:190'],
+            'role' => ['required', Rule::in(array_keys(Access::roles()))],
+        ]);
+
+        $email = strtolower(trim($data['email']));
+        $domain = GoogleLogin::allowedDomain();
+
+        if ($domain && !str_ends_with($email, '@'.$domain)) {
+            return back()
+                ->withInput()
+                ->withErrors(['email' => 'Use an @'.$domain.' email.']);
+        }
+
+        $existing = User::query()->whereRaw('LOWER(email) = ?', [$email])->first();
+
+        if ($existing) {
+            $message = $existing->has_login
+                ? 'This email can already sign in.'
+                : 'This email is already on '.$existing->name.'. Open Team and turn Login on for them.';
+
+            return back()->withInput()->withErrors(['email' => $message]);
+        }
+
+        User::query()->create([
+            'name' => trim($data['name']),
+            'email' => $email,
+            'role' => $data['role'],
+            'has_login' => true,
+            'is_active' => true,
+        ]);
+
+        return redirect()
+            ->route('settings.login')
+            ->with('status', trim($data['name']).' can now sign in with Google.');
     }
 }

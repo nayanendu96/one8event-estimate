@@ -58,6 +58,7 @@ Route::middleware('auth')->group(function () {
     Route::middleware('access:users.manage')->group(function () {
         Route::get('/settings/sign-in', [SettingsController::class, 'login'])->name('settings.login');
         Route::put('/settings/sign-in', [SettingsController::class, 'updateLogin'])->name('settings.login.update');
+        Route::post('/settings/sign-in/members', [SettingsController::class, 'storeMember'])->name('settings.login.members');
         Route::get('/access', [UserController::class, 'access'])->name('access.index');
         Route::put('/users/permissions', [UserController::class, 'updatePermissions'])->name('users.permissions');
         Route::get('/users', [UserController::class, 'index'])->name('users.index');
