@@ -219,6 +219,12 @@
 @endsection
 
 @section('formFooter')
+    @if ($user->exists && $user->has_login && $user->is_active && auth()->id() !== $user->id && auth()->user()->isAdmin() && !session()->has('impersonator_id'))
+        <form method="post" action="{{ route('users.impersonate', $user) }}">
+            @csrf
+            <button class="btn secondary" type="submit" data-confirm="Sign in as {{ $user->name }}?">Log in as {{ $user->name }}</button>
+        </form>
+    @endif
     <span class="spacer"></span>
     <a class="btn secondary" href="{{ route('users.index') }}" data-panel-close>Cancel</a>
     <button class="btn" type="submit" form="recordForm">{{ $user->exists ? 'Save changes' : 'Add person' }}</button>

@@ -90,6 +90,29 @@ h1, h2, h3 { color: var(--text); }
     text-underline-offset: 3px;
 }
 
+.impersonateBar {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 12px;
+    padding: 8px 16px;
+    background: #0b1226;
+    color: #fff;
+    font-size: 13px;
+}
+
+.impersonateBar form { margin: 0; }
+
+.impersonateBar button {
+    border: 1px solid rgba(255, 255, 255, 0.45);
+    border-radius: 6px;
+    background: transparent;
+    color: #fff;
+    padding: 4px 10px;
+    cursor: pointer;
+    font: inherit;
+}
+
 /* ---------- application shell ---------- */
 
 .app {

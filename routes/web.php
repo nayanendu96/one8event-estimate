@@ -29,6 +29,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/', [DashboardController::class, 'index'])->name('home');
     Route::get('/settings', [SettingsController::class, 'index'])->name('settings.index');
     Route::post('/logout', [LoginController::class, 'destroy'])->name('logout');
+    Route::post('/impersonation/leave', [UserController::class, 'leaveImpersonation'])->name('impersonation.leave');
 
     Route::get('/estimates', [EstimatePageController::class, 'adminIndex'])
         ->middleware(['role:admin', 'access:estimates.list'])
@@ -66,6 +67,7 @@ Route::middleware('auth')->group(function () {
         Route::post('/users', [UserController::class, 'store'])->name('users.store');
         Route::get('/users/{user}/edit', [UserController::class, 'edit'])->name('users.edit');
         Route::post('/users/{user}/active', [UserController::class, 'active'])->name('users.active');
+        Route::post('/users/{user}/login-as', [UserController::class, 'impersonate'])->name('users.impersonate');
         Route::patch('/users/{user}', [UserController::class, 'update'])->name('users.update');
         Route::get('/users/{user}/files/{kind}', [UserController::class, 'file'])
             ->where('kind', 'photo|licence|aadhaar-front|aadhaar-back|passbook')

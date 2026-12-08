@@ -9,6 +9,7 @@ use App\Support\Access;
 use App\Support\Apr1;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -92,6 +93,53 @@ class UserController extends Controller
         $user->save();
 
         return back()->with('status', $user->name.' '.($active ? 'activated' : 'deactivated').'.');
+    }
+
+    public function impersonate(Request $request, User $user)
+    {
+        $actor = $request->user();
+
+        if ($request->session()->has('impersonator_id') || !$actor || !$actor->isAdmin()) {
+            abort(403);
+        }
+
+        if ($actor->id === $user->id || !$user->has_login || !$user->is_active) {
+            return back()->withErrors([
+                'login' => $user->name.' cannot be signed in as.',
+            ]);
+        }
+
+        $request->session()->put('impersonator_id', $actor->id);
+        Auth::login($user);
+        $request->session()->regenerate();
+
+        return redirect()->route('home');
+    }
+
+    public function leaveImpersonation(Request $request)
+    {
+        $adminId = (int) $request->session()->pull('impersonator_id');
+        $admin = User::query()
+            ->where('id', $adminId)
+            ->where('role', 'admin')
+            ->where('has_login', true)
+            ->where('is_active', true)
+            ->first();
+
+        if (!$admin) {
+            Auth::logout();
+            $request->session()->invalidate();
+            $request->session()->regenerateToken();
+
+            return redirect()->route('login');
+        }
+
+        Auth::login($admin);
+        $request->session()->regenerate();
+
+        return redirect()
+            ->route('users.index')
+            ->with('status', 'Back in your account.');
     }
 
     public function file(User $user, string $kind)

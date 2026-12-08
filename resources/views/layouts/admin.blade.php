@@ -7,7 +7,7 @@
     <title>@yield('title', 'Quotations')</title>
     <link rel="preconnect" href="https://fonts.bunny.net">
     <link href="https://fonts.bunny.net/css?family=inter:400,500,600,700,800&display=swap" rel="stylesheet">
-    <link href="{{ asset('css/admin.css') }}?v=19" rel="stylesheet">
+    <link href="{{ asset('css/admin.css') }}?v=20" rel="stylesheet">
     <link rel="icon" type="image/png" href="{{ asset('images/one8-logo.png') }}?v=1">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer">
     @stack('head')
@@ -91,6 +91,15 @@
                     </form>
                 </div>
             </header>
+            @if (session()->has('impersonator_id'))
+                <div class="impersonateBar">
+                    <span>Signed in as {{ $account->name }}</span>
+                    <form method="post" action="{{ route('impersonation.leave') }}">
+                        @csrf
+                        <button type="submit">Return to your account</button>
+                    </form>
+                </div>
+            @endif
             <main class="@yield('mainClass', 'page')">
                 @yield('content')
             </main>
