@@ -12,6 +12,11 @@ Require all granted
 
     RewriteBase /estimate/
 
+    # Drop index.php from the address bar. A URL like /estimate/index.php/estimate
+    # makes the quotation CSS resolve to /estimate/index.php/css/ and the page renders unstyled.
+    RewriteCond %{THE_REQUEST} \s/+estimate/index\.php[\s/?] [NC]
+    RewriteRule ^index\.php(?:/(.*))?$ /estimate/$1 [R=301,L,QSA]
+
     # Handle Authorization Header
     RewriteCond %{HTTP:Authorization} .
     RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]

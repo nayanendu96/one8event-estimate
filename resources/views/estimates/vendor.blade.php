@@ -7,7 +7,7 @@
 <meta name="HandheldFriendly" content="true">
 <meta name="viewport" content="width=device-width, initial-scale=0.666667, maximum-scale=0.666667, user-scalable=0">
 <meta name="viewport" content="width=device-width">
-<link href="css/style.css?v=14" rel="stylesheet" type="text/css" />
+<link href="{{ $appBase }}/css/style.css?v=14" rel="stylesheet" type="text/css" />
 <script>
     var estimateCategories = @json($categories);
     var estimateId = '';
@@ -48,7 +48,7 @@
         };
     })();
 </script>
-<script src="js/estimate.js?v=18" defer></script>
+<script src="{{ $appBase }}/js/estimate.js?v=18" defer></script>
 </head>
 <body class="vendor-requirement-page">
 <header>
@@ -67,7 +67,7 @@
                 <span class="tclr01">ONE</span><span class="tclr02">8</span> EVENT
             </div>
             <div class="hdClm03">
-                <img height="20" src="image/front_print_size-01.png" alt="">
+                <img height="20" src="{{ $appBase }}/image/front_print_size-01.png" alt="">
             </div>
         </div>
 

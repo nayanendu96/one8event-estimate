@@ -8,8 +8,8 @@
 @endif
 
 @push('head')
-<link href="css/style.css?v=14" rel="stylesheet" type="text/css" />
-<link href="css/print.css" rel="stylesheet" media="print" />
+<link href="{{ $appBase }}/css/style.css?v=14" rel="stylesheet" type="text/css" />
+<link href="{{ $appBase }}/css/print.css" rel="stylesheet" media="print" />
 <style media="print">
   .frmTable table {
     border-collapse: separate !important;
@@ -63,9 +63,9 @@
         };
     })();
 </script>
-<script src="js/estimate.js?v=18" defer></script>
-<script src="js/quotation-details.js?v=2" defer></script>
-<link href="css/quotation-shell.css?v=3" rel="stylesheet" type="text/css" />
+<script src="{{ $appBase }}/js/estimate.js?v=18" defer></script>
+<script src="{{ $appBase }}/js/quotation-details.js?v=2" defer></script>
+<link href="{{ $appBase }}/css/quotation-shell.css?v=3" rel="stylesheet" type="text/css" />
 @endpush
 
 @section('content')
@@ -99,7 +99,7 @@
                 {!! $brandHtml !!}
             </div>
             <div class="hdClm03">
-                <img height="20" src="image/front_print_size-01.png">
+                <img height="20" src="{{ $appBase }}/image/front_print_size-01.png" alt="">
             </div>
         </div>
 
@@ -237,7 +237,7 @@
             <td>
                 <div class="signBx">
                     <h4>FOR : Woan Eight Event Private Limited</h4>
-                    <img height="60px" src="image/stamp.jpg"/><br/>
+                    <img height="60" src="{{ $appBase }}/image/stamp.jpg" alt=""><br/>
                     <p>AUTHORIZED SIGNATORY</p>
                 </div>
             </td>

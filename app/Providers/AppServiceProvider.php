@@ -25,6 +25,12 @@ class AppServiceProvider extends ServiceProvider
             URL::forceScheme('https');
         }
 
+        if (! $this->app->runningInConsole() && str_contains(request()->getBaseUrl(), '/index.php')) {
+            URL::forceRootUrl(
+                request()->getSchemeAndHttpHost().str_replace('/index.php', '', request()->getBaseUrl())
+            );
+        }
+
         if (config('database.default') !== 'mysql') {
             return;
         }
