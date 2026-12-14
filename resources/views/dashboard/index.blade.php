@@ -32,6 +32,45 @@
     @endforeach
 </div>
 
+<section class="card">
+    <div class="cardHead">
+        <h2>Event calendar</h2>
+        <div class="calNav">
+            <a class="btn secondary small" href="{{ $calendar['prevUrl'] }}" aria-label="Previous month"><i class="fa-solid fa-chevron-left"></i></a>
+            <span class="calMonth">{{ $calendar['label'] }}</span>
+            <a class="btn secondary small" href="{{ $calendar['nextUrl'] }}" aria-label="Next month"><i class="fa-solid fa-chevron-right"></i></a>
+            @unless ($calendar['isCurrent'])
+                <a class="btn secondary small" href="{{ $calendar['todayUrl'] }}">Today</a>
+            @endunless
+        </div>
+    </div>
+    @if ($calendar['eventCount'] === 0)
+        <p class="listEmpty" style="padding-bottom: 0">No accepted events in {{ $calendar['label'] }}.</p>
+    @endif
+    <div class="eventCal">
+        <div class="eventCalHead">
+            @foreach ($calendar['weekdays'] as $weekday)
+                <span>{{ $weekday }}</span>
+            @endforeach
+        </div>
+        <div class="eventCalGrid" role="grid" aria-label="{{ $calendar['label'] }}">
+            @foreach ($calendar['weeks'] as $week)
+                @foreach ($week as $day)
+                    <div class="eventDay {{ $day['inMonth'] ? '' : 'is-out' }} {{ $day['isToday'] ? 'is-today' : '' }}" role="gridcell" aria-label="{{ $day['label'] }}">
+                        <span class="eventDayNum">{{ $day['day'] }}</span>
+                        @foreach ($day['events'] as $event)
+                            <a class="eventPill" href="{{ $event['url'] }}" title="{{ $event['title'] }}">{{ $event['company'] }}</a>
+                        @endforeach
+                        @if ($day['more'] > 0)
+                            <span class="eventMore" title="{{ $day['moreTitle'] }}">+{{ $day['more'] }} more</span>
+                        @endif
+                    </div>
+                @endforeach
+            @endforeach
+        </div>
+    </div>
+</section>
+
 <div class="dashGrid">
     <div>
         <section class="card">
@@ -56,27 +95,6 @@
             @endif
         </section>
 
-        <section class="card">
-            <div class="cardHead">
-                <h2>Recent quotations</h2>
-                <a href="{{ $listUrl }}">All quotations</a>
-            </div>
-            @forelse ($recent as $item)
-                <a class="listRow" href="{{ $item['url'] }}">
-                    @include('partials.avatar', ['name' => $item['company']])
-                    <span class="grow">
-                        <span class="title" style="display:block">{{ $item['company'] }}</span>
-                        <span class="sub">{{ $item['number'] }}@if ($item['amount']) · {{ $item['amount'] }}@endif</span>
-                    </span>
-                    @if (auth()->user()->isAdmin())
-                        <span class="badge {{ $item['status'] === 'accepted' ? 'is-success' : ($item['status'] === 'rejected' ? 'is-danger' : 'is-info') }}">{{ $item['statusLabel'] }}</span>
-                    @endif
-                    <span class="when">{{ $item['when'] }}</span>
-                </a>
-            @empty
-                <p class="listEmpty">Nothing saved yet.</p>
-            @endforelse
-        </section>
     </div>
 
     <div>

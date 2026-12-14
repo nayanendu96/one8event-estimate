@@ -769,6 +769,147 @@ function estimate_parse_event_date_ymd($value): string
     return '';
 }
 
+/**
+ * First and last day of an event, as Y-m-d. A single date is one day.
+ * A range such as "10-12 Dec 2026" or "10 Dec 2026 to 12 Dec 2026" covers each day.
+ *
+ * @return array{0: string, 1: string}
+ */
+function estimate_event_date_span($value): array
+{
+    $empty = ['', ''];
+    $value = trim((string) $value);
+
+    if ($value === '') {
+        return $empty;
+    }
+
+    $value = preg_replace('/(\d+)(st|nd|rd|th)\b/i', '$1', $value);
+    $value = str_replace(["\u{2013}", "\u{2014}", '~'], '-', (string) $value);
+    $value = trim((string) preg_replace('/\s+/', ' ', $value));
+
+    $single = estimate_parse_event_date_ymd($value);
+
+    if ($single !== '') {
+        return [$single, $single];
+    }
+
+    $parts = null;
+
+    if (preg_match('/^(.+?)\s+(?:to|till|until|through)\s+(.+)$/i', $value, $match)) {
+        $parts = [$match[1], $match[2]];
+    } elseif (preg_match('/^(.+?)\s+-\s+(.+)$/', $value, $match)) {
+        $parts = [$match[1], $match[2]];
+    } elseif (preg_match('/^(\d{1,2})\s*-\s*(\d{1,2})\s+([A-Za-z]+)\s+(\d{2,4})$/', $value, $match)) {
+        $parts = [$match[1].' '.$match[3].' '.$match[4], $match[2].' '.$match[3].' '.$match[4]];
+    } elseif (preg_match('/^(\d{1,2})\s*-\s*(\d{1,2}\s+[A-Za-z]+\s+\d{2,4})$/', $value, $match)) {
+        $parts = [$match[1], $match[2]];
+    } elseif (preg_match('/^(\d{1,2}\s+[A-Za-z]+\s+\d{2,4})\s*-\s*(\d{1,2}\s+[A-Za-z]+\s+\d{2,4})$/', $value, $match)) {
+        $parts = [$match[1], $match[2]];
+    } elseif (preg_match('/^(\d{1,2}[\/.]\d{1,2}[\/.]\d{2,4})\s*-\s*(\d{1,2}[\/.]\d{1,2}[\/.]\d{2,4})$/', $value, $match)) {
+        $parts = [$match[1], $match[2]];
+    }
+
+    if ($parts === null) {
+        return $empty;
+    }
+
+    $start = estimate_event_date_part($parts[0], $parts[1]);
+    $end = estimate_event_date_part($parts[1], $parts[0]);
+
+    if ($start === '' || $end === '') {
+        $only = $start !== '' ? $start : $end;
+
+        return $only === '' ? $empty : [$only, $only];
+    }
+
+    if ($start > $end) {
+        [$start, $end] = [$end, $start];
+    }
+
+    $startDate = DateTimeImmutable::createFromFormat('!Y-m-d', $start, new DateTimeZone('Asia/Kolkata'));
+    $endDate = DateTimeImmutable::createFromFormat('!Y-m-d', $end, new DateTimeZone('Asia/Kolkata'));
+
+    if (!$startDate instanceof DateTimeImmutable || !$endDate instanceof DateTimeImmutable) {
+        return $empty;
+    }
+
+    if ($startDate->diff($endDate)->days > 92) {
+        return [$start, $start];
+    }
+
+    return [$start, $end];
+}
+
+function estimate_event_date_part(string $part, string $other): string
+{
+    $part = trim($part);
+    $parsed = estimate_parse_event_date_ymd($part);
+
+    if ($parsed !== '') {
+        return $parsed;
+    }
+
+    $otherParsed = estimate_parse_event_date_ymd(trim($other));
+    $year = $otherParsed !== ''
+        ? substr($otherParsed, 0, 4)
+        : (new DateTimeImmutable('now', new DateTimeZone('Asia/Kolkata')))->format('Y');
+
+    if (!preg_match('/\d{4}/', $part)) {
+        $parsed = estimate_parse_event_date_ymd($part.' '.$year);
+
+        if ($parsed !== '') {
+            return $parsed;
+        }
+    }
+
+    if (preg_match('/^\d{1,2}$/', $part)) {
+        $anchor = $otherParsed !== '' ? $otherParsed : estimate_parse_event_date_ymd(trim($other).' '.$year);
+
+        if ($anchor !== '') {
+            $base = DateTimeImmutable::createFromFormat('!Y-m-d', $anchor, new DateTimeZone('Asia/Kolkata'));
+            $day = (int) $part;
+
+            if ($base instanceof DateTimeImmutable && $day >= 1 && $day <= (int) $base->format('t')) {
+                return $base->setDate((int) $base->format('Y'), (int) $base->format('m'), $day)->format('Y-m-d');
+            }
+        }
+    }
+
+    return '';
+}
+
+function estimate_event_day_count($dataJson): int
+{
+    $data = json_decode((string) $dataJson, true);
+
+    if (!is_array($data) || empty($data['dayColumnVisible'])) {
+        return 1;
+    }
+
+    $max = 1;
+
+    foreach ($data['groups'] ?? [] as $group) {
+        if (!is_array($group)) {
+            continue;
+        }
+
+        foreach ($group['items'] ?? [] as $item) {
+            if (!is_array($item)) {
+                continue;
+            }
+
+            $day = (int) round((float) ($item['day'] ?? 0));
+
+            if ($day > $max && $day <= 31) {
+                $max = $day;
+            }
+        }
+    }
+
+    return $max;
+}
+
 function estimate_sort_estimates_by_event_date(array $estimates): array
 {
     usort($estimates, function (array $a, array $b): int {
