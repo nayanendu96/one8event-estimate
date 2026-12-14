@@ -44,13 +44,26 @@ class DashboardController extends Controller
 
         foreach ($estimates as $estimate) {
             $status = estimate_workflow_status_normalize($estimate->workflow_status ?? 'open');
+            $span = estimate_event_date_span(estimate_extract_event_date($estimate->data ?? ''));
+
+            if ($span[0] !== '' && $span[0] === $span[1]) {
+                $dayCount = estimate_event_day_count($estimate->data ?? '');
+
+                if ($dayCount > 1) {
+                    $span[1] = (new DateTimeImmutable($span[0], $zone))
+                        ->modify('+'.($dayCount - 1).' days')
+                        ->format('Y-m-d');
+                }
+            }
+
             $rows[] = [
                 'id' => $estimate->id,
                 'number' => trim((string) $estimate->quotation_number),
                 'company' => trim((string) $estimate->company_name) ?: 'Untitled',
                 'status' => $status,
                 'total' => (float) $estimate->grand_total,
-                'event' => estimate_parse_event_date_ymd(estimate_extract_event_date($estimate->data ?? '')),
+                'event' => $span[0],
+                'eventEnd' => $span[1],
                 'updated' => (string) $estimate->updated_at,
             ];
         }
@@ -168,20 +181,6 @@ class DashboardController extends Controller
             ];
         }
 
-        $recent = [];
-
-        foreach (array_slice($rows, 0, 6) as $row) {
-            $recent[] = [
-                'company' => $row['company'],
-                'number' => $row['number'] !== '' ? $row['number'] : '—',
-                'status' => $row['status'],
-                'statusLabel' => estimate_workflow_status_label($row['status']),
-                'when' => $row['updated'] !== '' ? Carbon::parse($row['updated'], 'Asia/Kolkata')->diffForHumans() : '',
-                'url' => route('quotations.show', $row['id']),
-                'amount' => $canRates ? $money($row['total']) : null,
-            ];
-        }
-
         $attention = [];
 
         foreach ($rows as $row) {
@@ -221,7 +220,7 @@ class DashboardController extends Controller
             'tiles' => $tiles,
             'bars' => $bars,
             'upcoming' => $upcomingList,
-            'recent' => $recent,
+            'calendar' => $this->eventCalendar($rows, $plans, $canPlanning, $zone, $now),
             'attention' => array_slice($attention, 0, 6),
             'canPlanning' => $canPlanning,
             'canCreate' => $user->allows('estimates.create'),
@@ -229,5 +228,112 @@ class DashboardController extends Controller
             'upcomingUrl' => $listUrl('accepted', ['range' => 'upcoming']),
             'hasQuotations' => $rows !== [],
         ]);
+    }
+
+    private function eventCalendar(array $rows, $plans, bool $canPlanning, DateTimeZone $zone, DateTimeImmutable $now): array
+    {
+        $month = $now->modify('first day of this month')->setTime(0, 0);
+        $requested = (string) request()->query('month', '');
+
+        if (preg_match('/^\d{4}-\d{2}$/', $requested)) {
+            $parsed = DateTimeImmutable::createFromFormat('!Y-m-d', $requested.'-01', $zone);
+            $errors = DateTimeImmutable::getLastErrors();
+            $bad = is_array($errors) && (($errors['warning_count'] ?? 0) > 0 || ($errors['error_count'] ?? 0) > 0);
+
+            if ($parsed instanceof DateTimeImmutable && !$bad) {
+                $month = $parsed->setTime(0, 0);
+            }
+        }
+
+        $gridStart = $month->modify('-'.((int) $month->format('N') - 1).' days');
+        $monthEnd = $month->modify('last day of this month')->setTime(0, 0);
+        $gridEnd = $monthEnd->modify('+'.(7 - (int) $monthEnd->format('N')).' days');
+        $byDay = [];
+        $seen = [];
+
+        foreach ($rows as $row) {
+            if ($row['status'] !== 'accepted' || $row['event'] === '' || ($row['eventEnd'] ?? '') === '') {
+                continue;
+            }
+
+            $start = DateTimeImmutable::createFromFormat('!Y-m-d', $row['event'], $zone);
+            $end = DateTimeImmutable::createFromFormat('!Y-m-d', $row['eventEnd'], $zone);
+
+            if (!$start instanceof DateTimeImmutable || !$end instanceof DateTimeImmutable) {
+                continue;
+            }
+
+            $start = $start->setTime(0, 0);
+            $end = $end->setTime(0, 0);
+
+            if ($end < $gridStart || $start > $gridEnd) {
+                continue;
+            }
+
+            $seen[$row['id']] = true;
+            $rangeLabel = $row['event'] === $row['eventEnd']
+                ? $start->format('j M Y')
+                : ($start->format('Y') === $end->format('Y')
+                    ? $start->format('j M').' – '.$end->format('j M Y')
+                    : $start->format('j M Y').' – '.$end->format('j M Y'));
+            $title = $row['company'].($row['number'] !== '' ? ' · '.$row['number'] : '').' · '.$rangeLabel;
+            $url = isset($plans[$row['id']]) && $canPlanning
+                ? route('planning.show', $plans[$row['id']])
+                : route('quotations.show', $row['id']);
+            $entry = [
+                'company' => $row['company'],
+                'url' => $url,
+                'title' => $title,
+            ];
+            $day = $start < $gridStart ? $gridStart : $start;
+            $stop = $end > $gridEnd ? $gridEnd : $end;
+
+            while ($day <= $stop) {
+                $byDay[$day->format('Y-m-d')][] = $entry;
+                $day = $day->modify('+1 day');
+            }
+        }
+
+        foreach ($byDay as &$events) {
+            usort($events, fn ($a, $b) => strcasecmp($a['company'], $b['company']));
+        }
+        unset($events);
+
+        $weeks = [];
+        $cursor = $gridStart;
+        $today = $now->format('Y-m-d');
+
+        while ($cursor <= $gridEnd) {
+            $week = [];
+
+            for ($i = 0; $i < 7; $i++) {
+                $key = $cursor->format('Y-m-d');
+                $events = $byDay[$key] ?? [];
+                $extra = array_slice($events, 3);
+                $week[] = [
+                    'day' => $cursor->format('j'),
+                    'inMonth' => $cursor->format('Y-m') === $month->format('Y-m'),
+                    'isToday' => $key === $today,
+                    'label' => $cursor->format('j F Y'),
+                    'events' => array_slice($events, 0, 3),
+                    'more' => count($extra),
+                    'moreTitle' => implode(', ', array_column($extra, 'company')),
+                ];
+                $cursor = $cursor->modify('+1 day');
+            }
+
+            $weeks[] = $week;
+        }
+
+        return [
+            'label' => $month->format('F Y'),
+            'prevUrl' => route('home', ['month' => $month->modify('-1 month')->format('Y-m')]),
+            'nextUrl' => route('home', ['month' => $month->modify('+1 month')->format('Y-m')]),
+            'todayUrl' => route('home'),
+            'isCurrent' => $month->format('Y-m') === $now->format('Y-m'),
+            'eventCount' => count($seen),
+            'weekdays' => ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
+            'weeks' => $weeks,
+        ];
     }
 }

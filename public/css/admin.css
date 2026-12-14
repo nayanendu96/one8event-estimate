@@ -633,6 +633,62 @@ a.listRow:hover { background: var(--surface-2); }
 
 .attnDot.is-danger { background: var(--danger); }
 
+.calNav { display: flex; align-items: center; gap: 8px; }
+.calNav .btn { min-width: 34px; padding-left: 10px; padding-right: 10px; }
+.calMonth { min-width: 128px; text-align: center; font-weight: 650; font-size: 13.5px; }
+
+.eventCal { padding: 10px 12px 14px; overflow-x: auto; }
+.eventCalHead,
+.eventCalGrid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); min-width: 640px; }
+.eventCalHead span {
+    padding: 4px 0 8px;
+    text-align: center;
+    font-size: 11px;
+    font-weight: 650;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--muted);
+}
+.eventDay {
+    min-height: 96px;
+    padding: 6px;
+    border-top: 1px solid var(--border);
+    border-left: 1px solid var(--border);
+    background: #fff;
+}
+.eventCalGrid .eventDay:nth-child(7n) { border-right: 1px solid var(--border); }
+.eventCalGrid .eventDay:nth-last-child(-n+7) { border-bottom: 1px solid var(--border); }
+.eventDay.is-out { background: var(--surface-2); }
+.eventDay.is-today { background: #f4f6fd; }
+.eventDayNum {
+    display: inline-grid;
+    place-items: center;
+    min-width: 22px;
+    height: 22px;
+    font-size: 12px;
+    font-weight: 650;
+    color: var(--text);
+}
+.eventDay.is-out .eventDayNum { color: var(--faint); }
+.eventDay.is-today .eventDayNum { border-radius: 999px; background: var(--accent); color: #fff; }
+.eventPill {
+    display: block;
+    margin-top: 4px;
+    padding: 2px 6px;
+    border-radius: 5px;
+    background: var(--accent-soft);
+    color: var(--accent-dark);
+    font-size: 11.5px;
+    font-weight: 650;
+    line-height: 1.35;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    text-decoration: none;
+}
+.eventPill:hover { background: #dde1fb; }
+.eventMore { display: block; margin-top: 3px; font-size: 11px; color: var(--muted); font-weight: 600; }
+
 /* ---------- tabs and pills ---------- */
 
 .tabs {
